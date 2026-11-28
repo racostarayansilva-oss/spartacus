@@ -28,9 +28,11 @@ services:
       DOMINIO_PLATAFORMA: ${DOMINIO_PLATAFORMA}
     mem_limit: 768m
 
-  # WhatsApp (uma instância por escritório, criada na implantação). Opcional: comente se não usar.
+  # WhatsApp (resumo do monitor). Desligado por padrão: a Evolution API v2 exige um banco próprio
+  # (DATABASE_PROVIDER + DATABASE_CONNECTION_URI). Para ligar: docker compose --profile whatsapp up -d
   evolution-api:
     image: evoapicloud/evolution-api:v2.2.3
+    profiles: ["whatsapp"]
     restart: unless-stopped
     environment:
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}

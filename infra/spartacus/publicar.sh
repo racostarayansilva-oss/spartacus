@@ -10,7 +10,8 @@ cd "$(git rev-parse --show-toplevel)"
 [ -z "$(git status --porcelain)" ] || echo "Aviso: há alterações não commitadas; vai só o último commit."
 
 echo "== Enviando $(git log --oneline -1)"
-git archive --format=tar HEAD | "${SSH[@]}" 'mkdir -p /opt/spartacus && tar -x -C /opt/spartacus'
+# core.autocrlf=false: no Windows, sem isso os arquivos iriam com fim de linha \r\n para o Linux
+git -c core.autocrlf=false archive --format=tar HEAD | "${SSH[@]}" 'mkdir -p /opt/spartacus && tar -x -C /opt/spartacus'
 
 echo "== Reconstruindo o Spartacus"
 "${SSH[@]}" 'cd /opt/spartacus/infra/spartacus && docker compose build spartacus && docker compose up -d && docker image prune -f >/dev/null'
