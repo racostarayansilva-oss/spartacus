@@ -5,7 +5,8 @@
 1. Banco: siga o passo **1. Banco (Supabase)** abaixo (um projeto só para o Spartacus).
 2. vercel.com → **Add New → Project** → importe o repositório do Spartacus. A Vercel detecta Vite; não mude o build.
 3. Em **Environment Variables**:
-   - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (chave pública; a secreta **nunca** vai na Vercel)
+   - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (chave **pública**: `sb_publishable_…` ou anon)
+   - `SUPABASE_SECRET_KEY` (chave **secreta**, `sb_secret_…`): só com esse nome, **nunca** com `VITE_` na frente. Fica só no servidor e permite ao administrador criar contas da equipe com senha provisória e conectar o CRM de cada escritório. Tudo que começa com `VITE_` vai para o navegador.
    - `VITE_DOMINIO_PLATAFORMA` só quando tiver o domínio (ex.: `spartacus.adv.br`)
    - opcionais: `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
 4. Deploy. Daí em diante, todo push na `main` publica.

@@ -282,6 +282,8 @@ let entrandoComo: string | null = null;
 
 async function aoEntrar(sessao: Session) {
   if (entrandoComo === sessao.user.id) return; // o Supabase pode avisar o login duas vezes ao abrir
+  // Conta criada pelo administrador com senha provisória: troca a senha antes de entrar
+  if (sessao.user.user_metadata?.trocar_senha) return setEst({ fase: 'novaSenha' });
   entrandoComo = sessao.user.id;
   setEst({ fase: 'carregando' });
   try {
@@ -389,12 +391,12 @@ export async function enviarRecuperacao(email: string) {
 }
 
 export async function definirNovaSenha(senha: string) {
-  const { error } = await supabase!.auth.updateUser({ password: senha });
+  const { data: atualizado, error } = await supabase!.auth.updateUser({ password: senha, data: { trocar_senha: false } });
   if (error) throw new Error(error.message);
   const { data } = await supabase!.auth.getSession();
   if (data.session) {
     entrandoComo = null;
-    await aoEntrar(data.session);
+    await aoEntrar({ ...data.session, user: atualizado.user ?? data.session.user });
   }
 }
 

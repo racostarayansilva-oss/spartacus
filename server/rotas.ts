@@ -3,6 +3,7 @@
 import { ErroApi, Resposta, env, ok } from './http.js';
 import { autenticar, exigirAdministrador, exigirEquipe, exigirRecurso, Sessao, supabaseConfigurado, supabaseRest } from './auth.js';
 import type { Recurso } from '../src/lib/planos.js';
+import { criacaoDeContaConfigurada, criarConta } from './contas.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
 import { deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
@@ -92,6 +93,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['POST', /^email\/entrada$/, async (r) => ok(await receberEmail(r.corpo)), 'aberta'],
   ['GET', /^processo\/(.+)$/, async (_r, [numero]) => ok(await processoPorNumero(decodeURIComponent(numero))), 'equipe'],
   ['POST', /^cpf$/, rotaCpf, 'logado', 'cpf'],
+  ['GET', /^equipe\/contas$/, async () => ok({ criarComSenha: criacaoDeContaConfigurada() }), 'administrador'],
+  ['POST', /^equipe\/contas$/, async (r, _p, sessao) => ok(await criarConta(sessao, r.corpo || {})), 'administrador'],
   ['POST', /^ia\/resumo-processo$/, async (r) => {
     if (deepseekConfigurado()) return ok(await deepseekResumir(r.corpo?.dados));
     if (geminiConfigurado()) return ok(await geminiResumir(r.corpo?.dados));

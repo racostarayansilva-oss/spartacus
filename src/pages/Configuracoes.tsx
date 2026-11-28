@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { alterar, Corretor, exportarJson, importarJson, MODO_NUVEM, novoId, Papel, restaurarExemplo, useBanco, usuarioAtual } from '../store';
-import { AcessoAutorizado, alterarPerfil, autorizarAcesso, listarAcessos, listarPerfis, Perfil, PapelPerfil, removerAcesso } from '../nuvem';
+import { AcessoAutorizado, alterarPerfil, listarAcessos, listarPerfis, Perfil, PapelPerfil, recarregarUsuarios, removerAcesso } from '../nuvem';
 import { DadosDocumentos, MarcaEscritorio } from '../components/MarcaEscritorio';
 import { cpfValido } from '../lib/cpf';
-import { dadosDoPlano, recursosDoPlano, RECURSOS } from '../lib/planos';
+import { dadosDoPlano, limiteDeUsuarios, nomeDoPlano, recursosDoPlano, RECURSOS } from '../lib/planos';
+import { api } from '../api';
 import { usePlano } from '../components/ui';
 
 const ROTULO_PAPEL: Record<PapelPerfil, string> = {
@@ -34,25 +35,49 @@ function EquipeNuvem() {
   const [erro, setErro] = useState('');
   const [acessos, setAcessos] = useState<AcessoAutorizado[]>([]);
   const [novo, setNovo] = useState<AcessoAutorizado>({ email: '', nome: '', papel: 'equipe' });
+  const [senha, setSenha] = useState('');
+  const [comSenha, setComSenha] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState('');
+  const plano = usePlano();
   const carregar = () => {
     listarPerfis().then(setPerfis).catch((e) => setErro(e.message));
-    if (souAdvogado) listarAcessos().then(setAcessos).catch(() => {});
+    if (souAdvogado) {
+      listarAcessos().then(setAcessos).catch(() => {});
+      api<{ criarComSenha: boolean }>('equipe/contas').then((r) => setComSenha(r.criarComSenha)).catch(() => setComSenha(false));
+    }
   };
   useEffect(() => { carregar(); }, []);
   const comLogin = new Set(perfis.map((p) => (p.email || '').toLowerCase()));
   const aguardando = acessos.filter((a) => !comLogin.has(a.email));
+  // Vagas do plano: equipe e administradores, com login ou só liberados (clientes não contam)
+  const emUso = new Set([
+    ...perfis.filter((p) => p.papel === 'advogado' || p.papel === 'equipe').map((p) => (p.email || '').toLowerCase()),
+    ...acessos.filter((a) => a.papel !== 'cliente').map((a) => a.email.toLowerCase()),
+  ]).size;
+  const vagas = limiteDeUsuarios(plano, emUso);
+  const ocupaVaga = novo.papel !== 'cliente' && !acessos.some((a) => a.email === novo.email.trim().toLowerCase());
 
   const liberar = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(''); setAviso('');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(novo.email.trim())) return setErro('E-mail inválido.');
+    const email = novo.email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setErro('E-mail inválido.');
+    if (senha && senha.length < 8) return setErro('A senha provisória precisa de pelo menos 8 caracteres.');
+    setEnviando(true);
     try {
-      await autorizarAcesso(novo);
-      setAviso(`${novo.email.trim()} liberado. Envie o endereço ${window.location.origin} e peça para clicar em “Primeiro acesso? Criar senha”.`);
+      const r = await api<{ loginCriado: boolean; jaTinhaLogin: boolean }>('equipe/contas', { method: 'POST', body: JSON.stringify({ ...novo, email, senha }) });
+      setAviso(r.loginCriado
+        ? `Conta de ${email} criada. Passe o endereço ${window.location.origin} e a senha provisória; no primeiro acesso a pessoa escolhe a senha dela.`
+        : r.jaTinhaLogin
+          ? `${email} já tinha login: foi ligado ao escritório e entra com a senha que já usa.`
+          : `${email} liberado. Envie o endereço ${window.location.origin} e peça para clicar em “Primeiro acesso? Criar senha”.`);
       setNovo({ email: '', nome: '', papel: 'equipe' });
+      setSenha('');
+      await recarregarUsuarios().catch(() => {});
       carregar();
     } catch (er: any) { setErro(er.message); }
+    setEnviando(false);
   };
 
   const mudar = async (p: Perfil, m: Partial<Perfil>) => {
@@ -68,6 +93,11 @@ function EquipeNuvem() {
     <div className="cartao">
       <h3>Equipe e acessos</h3>
       {souAdvogado && (
+        <p className="mudo" style={{ marginTop: 0 }}>
+          {vagas.limite === null ? `${emUso} usuários da equipe (plano ${nomeDoPlano(plano)}, sem limite).` : `${emUso} de ${vagas.limite} usuários do plano ${nomeDoPlano(plano)}.`} Clientes não contam.
+        </p>
+      )}
+      {souAdvogado && (
         <form onSubmit={liberar} className="linha-form" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
           <label className="campo" style={{ flex: '2 1 200px' }}>E-mail<input type="email" value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} required /></label>
           <label className="campo" style={{ flex: '2 1 160px' }}>Nome<input value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} required /></label>
@@ -76,8 +106,23 @@ function EquipeNuvem() {
               <option value="equipe">Equipe</option><option value="advogado">Advogado (administrador)</option><option value="cliente">Cliente</option>
             </select>
           </label>
-          <button className="btn primario" type="submit">Liberar acesso</button>
+          {comSenha && (
+            <label className="campo" style={{ flex: '1 1 160px' }}>Senha provisória (opcional)
+              <input type="text" value={senha} onChange={(e) => setSenha(e.target.value)} minLength={8} autoComplete="off" placeholder="mín. 8 caracteres" />
+            </label>
+          )}
+          <button className="btn primario" type="submit" disabled={enviando || (ocupaVaga && vagas.atingido)}>
+            {enviando ? 'Salvando…' : senha ? 'Criar conta' : 'Liberar acesso'}
+          </button>
         </form>
+      )}
+      {souAdvogado && ocupaVaga && vagas.atingido && <div className="aviso" style={{ marginBottom: 10 }}>O plano {nomeDoPlano(plano)} permite até {vagas.limite} usuários. Para incluir mais pessoas, fale com a equipe Spartacus.</div>}
+      {souAdvogado && (
+        <p className="mudo" style={{ margin: '0 0 10px', fontSize: 13 }}>
+          {comSenha
+            ? 'Com senha provisória, a conta já é criada no banco e a pessoa troca a senha no primeiro acesso. Sem senha, o e-mail fica liberado e a pessoa cria a senha em “Primeiro acesso”.'
+            : 'O e-mail fica liberado no banco e a pessoa cria a senha em “Primeiro acesso”. Para criar a conta já com senha, configure SUPABASE_SECRET_KEY no servidor.'}
+        </p>
       )}
       {aviso && <div className="aviso" role="status" style={{ marginBottom: 10 }}>{aviso}</div>}
       {erro && <div className="erro">{erro}</div>}
