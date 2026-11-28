@@ -17,7 +17,7 @@ export const PLANOS: Plano[] = [
   { id: 'recruta', nome: 'Recruta', resumo: 'O essencial: clientes, processos, prazos, atividades, documentos, publicações e financeiro básico.', usuarios: 3 },
   { id: 'gladiador', nome: 'Gladiador', resumo: 'Recruta + monitor automático do DJEN e DataJud, e-mails dos clientes, resumo por IA e ditado.', usuarios: 10 },
   { id: 'general', nome: 'General', resumo: 'Gladiador + consulta por CPF, CRM, painel avançado e financeiro completo.', usuarios: 25 },
-  { id: 'imperador', nome: 'Imperador', resumo: 'Tudo do General, sem limite de usuários.', usuarios: null },
+  { id: 'imperador', nome: 'Imperador', resumo: 'Tudo do General, para escritórios que precisam crescer sem limite.', usuarios: null },
 ];
 
 const ORDEM: PlanoId[] = PLANOS.map((p) => p.id);

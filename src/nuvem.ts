@@ -14,7 +14,7 @@ export const supabase: SupabaseClient | null = MODO_NUVEM
     })
   : null;
 
-type Colecao = 'corretores' | 'clientes' | 'processos' | 'registros' | 'audiencias' | 'intimacoes' | 'compromissos' | 'tarefas' | 'mensagens' | 'pedidos' | 'lancamentos' | 'atividades' | 'relatoriosDiarios' | 'emails' | 'senhas' | 'notificacoes';
+type Colecao = 'corretores' | 'clientes' | 'processos' | 'registros' | 'audiencias' | 'intimacoes' | 'compromissos' | 'tarefas' | 'mensagens' | 'pedidos' | 'lancamentos' | 'atividades' | 'relatoriosDiarios' | 'emails' | 'senhas' | 'notificacoes' | 'contas' | 'contratos' | 'repasses';
 
 const TABELAS: [Colecao, string][] = [
   ['corretores', 'corretores'], ['clientes', 'clientes'], ['processos', 'processos'], ['registros', 'registros'],
@@ -22,9 +22,10 @@ const TABELAS: [Colecao, string][] = [
   ['mensagens', 'mensagens'], ['pedidos', 'pedidos_protocolo'], ['lancamentos', 'lancamentos'],
   ['atividades', 'atividades'], ['relatoriosDiarios', 'relatorios_diarios'],
   ['emails', 'emails_recebidos'], ['senhas', 'senhas'], ['notificacoes', 'notificacoes'],
+  ['contas', 'contas_financeiras'], ['contratos', 'contratos_honorarios'], ['repasses', 'repasses'],
 ];
 // Tabelas criadas depois da primeira versão do schema.sql: se ainda não existirem, o app abre assim mesmo.
-const OPCIONAIS = new Set(['atividades', 'relatorios_diarios', 'emails_recebidos', 'senhas', 'notificacoes']);
+const OPCIONAIS = new Set(['atividades', 'relatorios_diarios', 'emails_recebidos', 'senhas', 'notificacoes', 'contas_financeiras', 'contratos_honorarios', 'repasses']);
 const faltando = new Set<string>();
 /** Na nuvem, true enquanto as tabelas da Produção não forem criadas (rodar supabase/schema.sql de novo). */
 export const producaoSemTabela = () => faltando.has('atividades') || faltando.has('relatorios_diarios');

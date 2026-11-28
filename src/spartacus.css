@@ -176,6 +176,18 @@
 .previa-faixa em { font-family: var(--fonte-titulo); font-style: normal; font-weight: 800; }
 @media (max-width: 560px) { .previa-marca { flex-direction: column; } .previa-lateral { width: auto; } }
 
+/* ---------- Financeiro ---------- */
+.valor-fin { font-size: 1.35rem; }
+.barra-fluxo { height: 6px; background: var(--superficie-2); margin: 2px 0; }
+.barra-fluxo > span { display: block; height: 100%; }
+.barra-fluxo .entrada { background: var(--verde); }
+.barra-fluxo .saida { background: var(--primario); }
+tr.linha-total td { font-weight: 700; color: var(--texto-forte); border-top: 2px solid var(--borda-forte); }
+tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: var(--texto-forte); background: var(--superficie-2); }
+.tabela-dre td.recuo { padding-left: 32px; color: var(--texto-2); }
+.cartao.stat.inativa { opacity: 0.6; }
+.abas .selo-plano { margin-left: 6px; font-size: 9px; }
+
 /* ---------- Plano do escritório (Configurações) ---------- */
 .plano-escritorio { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-left: 3px solid var(--destaque); background: var(--superficie-2); }
 .plano-nome { font-family: var(--fonte-titulo); font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-forte); }

@@ -118,6 +118,16 @@ await db.exec('reset role');
 ok(recusou && (await como(A, `select * from emails_recebidos`)).rows.length === 1, 'plano Recruta não recebe e-mails dos clientes');
 await como(PLAT, `update escritorios set plano = 'gladiador' where id = $1`, [e1]);
 
+// Financeiro completo: só a partir do General (e1 está no Gladiador)
+erro = null;
+try { await como(A, `insert into contratos_honorarios (id, dados) values ('ct1', '{}')`); } catch (e) { erro = e.message; }
+ok(/row-level security/.test(erro || ''), 'plano Gladiador não grava contratos de honorários');
+await como(PLAT, `update escritorios set plano = 'general' where id = $1`, [e1]);
+await como(A, `insert into contratos_honorarios (id, dados) values ('ct1', '{}')`);
+ok((await como(A, `select id from contratos_honorarios`)).rows.length === 1 && (await como(B, `select id from contratos_honorarios`)).rows.length === 0, 'plano General grava contratos, só no próprio escritório');
+await como(PLAT, `update escritorios set plano = 'gladiador' where id = $1`, [e1]);
+ok((await como(A, `select id from contratos_honorarios`)).rows.length === 0, 'ao voltar para o Gladiador, os contratos ficam guardados mas fora de alcance');
+
 // Limite de usuários do plano (Recruta = 3: Beto + 2)
 await como(B, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'c1@souza.com', 'C1', 'equipe'), ($1, 'c2@souza.com', 'C2', 'equipe')`, [e2]);
 erro = null;

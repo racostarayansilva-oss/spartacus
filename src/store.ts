@@ -136,6 +136,40 @@ export interface PedidoProtocolo {
 export interface Lancamento {
   id: string; tipo: 'receita' | 'despesa'; descricao: string; valor: number; vencimento: DataISO;
   pago: boolean; pagoEm?: DataISO | null; processoId?: string | null; categoria?: string;
+  /** Conta (banco ou caixa) por onde o dinheiro entrou ou saiu */
+  contaId?: string | null;
+  clienteId?: string | null;
+  /** Parcela gerada por um contrato de honorários ("entrada", "2/6") */
+  contratoId?: string | null; parcela?: string;
+  /** Honorários e reembolsos lançados por um repasse */
+  repasseId?: string | null;
+  /** Par de lançamentos de uma transferência entre contas */
+  transferenciaId?: string | null;
+  /** Conferido no extrato do banco */
+  conciliado?: boolean;
+  observacao?: string;
+}
+
+/** Conta bancária, caixa ou aplicação do escritório. */
+export interface ContaFinanceira {
+  id: string; nome: string; tipo: 'banco' | 'caixa' | 'aplicacao'; banco?: string; agencia?: string; numero?: string;
+  saldoInicial: number; saldoInicialEm: DataISO; ativa: boolean;
+}
+
+/** Contrato de honorários: valor fixo (entrada + parcelas), percentual de êxito ou os dois. */
+export interface ContratoHonorarios {
+  id: string; clienteId: string; processoId?: string | null; descricao: string;
+  valorFixo: number; entrada?: number; dataEntrada?: DataISO; parcelas: number; primeiroVencimento: DataISO;
+  percentualExito?: number; contaId?: string | null;
+  situacao: 'ativo' | 'encerrado' | 'cancelado'; assinadoEm?: DataISO; observacao?: string; criadoEm: string;
+}
+
+/** Valor recebido pelo escritório em nome do cliente (alvará, RPV, precatório, acordo) e o repasse a ele. */
+export interface Repasse {
+  id: string; clienteId: string; processoId?: string | null; origem: 'alvara' | 'rpv' | 'precatorio' | 'acordo' | 'outro';
+  valorBruto: number; percentualHonorarios: number; honorarios: number; despesas: number; liquidoCliente: number;
+  recebidoEm: DataISO; contaId?: string | null;
+  situacao: 'a_repassar' | 'repassado'; repassadoEm?: DataISO | null; formaRepasse?: string; observacao?: string;
 }
 export interface LogCpf { em: string; usuarioId: string; cpfMascarado: string; resultado: string }
 export interface Etiqueta { id: string; nome: string; cor: string }
@@ -196,6 +230,7 @@ export interface Banco {
   compromissos: Compromisso[]; tarefas: Tarefa[]; mensagens: Mensagem[]; pedidos: PedidoProtocolo[];
   lancamentos: Lancamento[]; logsCpf: LogCpf[]; atividades: Atividade[]; relatoriosDiarios: RelatorioDiario[];
   emails: EmailRecebido[]; senhas: Senha[]; notificacoes: Notificacao[];
+  contas: ContaFinanceira[]; contratos: ContratoHonorarios[]; repasses: Repasse[];
 }
 
 const CHAVE = 'spartacus:banco:v1';
@@ -319,11 +354,25 @@ function seed(): Banco {
     { id: 'pp2', clienteId: 'c-joana', solicitante: 'Raimunda Corretora', corretorId: 'k-raimunda', vezes: 1, primeiroPedido: d(-3), ultimoPedido: d(-3), situacao: 'pendente' },
     { id: 'pp3', clienteId: 'c-francisca', solicitante: 'Raimunda Corretora', corretorId: 'k-raimunda', vezes: 1, primeiroPedido: d(-52), ultimoPedido: d(-52), situacao: 'protocolado', protocoladoEm: d(-50) },
   ];
+  const contas: ContaFinanceira[] = [
+    { id: 'cf-banco', nome: 'Conta corrente', tipo: 'banco', banco: 'Banco do Brasil', saldoInicial: 12_000, saldoInicialEm: d(-60), ativa: true },
+    { id: 'cf-caixa', nome: 'Caixa do escritório', tipo: 'caixa', saldoInicial: 500, saldoInicialEm: d(-60), ativa: true },
+  ];
+  const contratos: ContratoHonorarios[] = [
+    { id: 'ct1', clienteId: 'c-antonio', processoId: 'p3', descricao: 'Ação de indenização — negativação indevida', valorFixo: 4_500, entrada: 1_500, dataEntrada: d(-10), parcelas: 3, primeiroVencimento: d(20), percentualExito: 20, contaId: 'cf-banco', situacao: 'ativo', assinadoEm: d(-10), criadoEm: `${d(-10)}T10:00:00` },
+  ];
+  const repasses: Repasse[] = [
+    { id: 'rp1', clienteId: 'c-joana', processoId: 'p4', origem: 'rpv', valorBruto: 32_000, percentualHonorarios: 30, honorarios: 9_600, despesas: 0, liquidoCliente: 22_400, recebidoEm: d(-5), contaId: 'cf-banco', situacao: 'a_repassar' },
+  ];
   const lancamentos: Lancamento[] = [
-    { id: 'f1', tipo: 'receita', descricao: 'Honorários RPV — Joana (30%)', valor: 9_600, vencimento: d(25), pago: false, processoId: 'p4', categoria: 'Honorários RPV' },
-    { id: 'f2', tipo: 'receita', descricao: 'Entrada contrato — Antônio', valor: 1_500, vencimento: d(-10), pago: true, pagoEm: d(-10), processoId: 'p3', categoria: 'Honorários iniciais' },
-    { id: 'f3', tipo: 'despesa', descricao: 'Tráfego pago — Meta Ads', valor: 1_200, vencimento: d(-3), pago: true, pagoEm: d(-3), categoria: 'Marketing' },
-    { id: 'f4', tipo: 'despesa', descricao: 'Aluguel unidade Tomé-Açu', valor: 1_800, vencimento: d(6), pago: false, categoria: 'Estrutura' },
+    { id: 'f1', tipo: 'receita', descricao: 'Honorários (30%) — RPV Joana', valor: 9_600, vencimento: d(-5), pago: true, pagoEm: d(-5), processoId: 'p4', clienteId: 'c-joana', categoria: 'Honorários RPV', contaId: 'cf-banco', repasseId: 'rp1' },
+    { id: 'f2', tipo: 'receita', descricao: 'Entrada — Antônio Carlos Ribeiro', valor: 1_500, vencimento: d(-10), pago: true, pagoEm: d(-10), processoId: 'p3', clienteId: 'c-antonio', categoria: 'Honorários contratuais', contaId: 'cf-banco', contratoId: 'ct1', parcela: 'entrada', conciliado: true },
+    { id: 'f2a', tipo: 'receita', descricao: 'Parcela 1/3 — Antônio Carlos Ribeiro', valor: 1_000, vencimento: d(20), pago: false, processoId: 'p3', clienteId: 'c-antonio', categoria: 'Honorários contratuais', contaId: 'cf-banco', contratoId: 'ct1', parcela: '1/3' },
+    { id: 'f2b', tipo: 'receita', descricao: 'Parcela 2/3 — Antônio Carlos Ribeiro', valor: 1_000, vencimento: d(50), pago: false, processoId: 'p3', clienteId: 'c-antonio', categoria: 'Honorários contratuais', contaId: 'cf-banco', contratoId: 'ct1', parcela: '2/3' },
+    { id: 'f2c', tipo: 'receita', descricao: 'Parcela 3/3 — Antônio Carlos Ribeiro', valor: 1_000, vencimento: d(80), pago: false, processoId: 'p3', clienteId: 'c-antonio', categoria: 'Honorários contratuais', contaId: 'cf-banco', contratoId: 'ct1', parcela: '3/3' },
+    { id: 'f3', tipo: 'despesa', descricao: 'Tráfego pago — Meta Ads', valor: 1_200, vencimento: d(-3), pago: true, pagoEm: d(-3), categoria: 'Marketing', contaId: 'cf-banco' },
+    { id: 'f4', tipo: 'despesa', descricao: 'Aluguel do escritório', valor: 1_800, vencimento: d(6), pago: false, categoria: 'Estrutura', contaId: 'cf-banco' },
+    { id: 'f5', tipo: 'despesa', descricao: 'Custas de diligência', valor: 180, vencimento: d(-2), pago: true, pagoEm: d(-2), categoria: 'Custas e diligências', contaId: 'cf-caixa' },
   ];
   const atividades: Atividade[] = [
     { id: 'at1', data: d(-1), usuarioId: 'u-adm', tipo: 'atendimento', titulo: 'Reunião com Maria sobre a aposentadoria', descricao: 'Alinhada a estratégia para a audiência e as provas que ainda faltam.', status: 'concluida', minutos: 45, processoId: 'p1', clienteId: 'c-maria', criadaEm: `${d(-1)}T14:45` },
@@ -365,6 +414,7 @@ function seed(): Banco {
       { id: 'n1', paraId: 'u-adm', deId: 'u-ana', tipo: 'mencao', tarefaId: 't1', tarefaTitulo: 'Montar rol de testemunhas — Maria', trecho: '@Helena pode revisar o rol antes de protocolar?', em: `${d(0)}T08:40:00`, lida: false },
       { id: 'n2', paraId: 'u-adm', deId: 'u-carla', tipo: 'tarefa_criada', tarefaId: 't2', tarefaTitulo: 'Petição inicial BPC — Joana (novo caso)', em: `${d(-1)}T16:05:00`, lida: true },
     ],
+    contas, contratos, repasses,
     senhas: [
       { id: 's1', titulo: 'Meu INSS — Maria das Graças', email: 'maria.souza.k3f9@clientes.exemplo.adv.br', usuario: '529.982.247-25', senha: 'Exemplo@2026', observacao: 'Conta gov.br nível prata. Código de verificação chega em E-mails dos clientes.', atualizadoEm: `${d(-3)}T10:00:00`, atualizadoPor: 'u-adm' },
     ],
@@ -382,7 +432,7 @@ export function bancoVazio(): Banco {
     config: { ...s.config, usuarioAtualId: '', feriadosExtras: [], dominioEmails: undefined },
     usuarios: [], corretores: [], clientes: [], processos: [], registros: [], audiencias: [], intimacoes: [],
     compromissos: [], tarefas: [], mensagens: [], pedidos: [], lancamentos: [], logsCpf: [], atividades: [], relatoriosDiarios: [],
-    emails: [], senhas: [], notificacoes: [],
+    emails: [], senhas: [], notificacoes: [], contas: [], contratos: [], repasses: [],
   };
 }
 
@@ -393,6 +443,9 @@ function completar(b: Banco): Banco {
   b.emails ??= [];
   b.senhas ??= [];
   b.notificacoes ??= [];
+  b.contas ??= [];
+  b.contratos ??= [];
+  b.repasses ??= [];
   return b;
 }
 

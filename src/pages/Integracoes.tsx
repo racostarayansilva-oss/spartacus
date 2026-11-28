@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api';
+import { MODO_NUVEM } from '../store';
 import { Campo, SoPlano, TagPlano, Topo } from '../components/ui';
 
 interface ConfigCrm { url: string; apiUrl: string; caminhoSso: string; temToken: boolean }
@@ -15,8 +16,10 @@ function CrmDoEscritorio() {
     if (c) setForm({ url: c.url, apiUrl: c.apiUrl, caminhoSso: c.caminhoSso, token: '' });
   };
   useEffect(() => {
+    if (!MODO_NUVEM) return;
     api<{ config: ConfigCrm | null }>('crm/config').then((r) => aplicar(r.config)).catch((e) => setMsg({ tipo: 'erro', texto: e.message }));
   }, []);
+  if (!MODO_NUVEM) return <p className="mudo">O CRM de cada escritório é configurado com o login do Spartacus (fora do modo de testes).</p>;
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     setSalvando(true); setMsg(null);

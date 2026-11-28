@@ -292,20 +292,40 @@ begin
   foreach t in array array[
     'config', 'corretores', 'clientes', 'processos', 'registros', 'audiencias', 'intimacoes',
     'compromissos', 'tarefas', 'mensagens', 'pedidos_protocolo', 'lancamentos',
-    'atividades', 'relatorios_diarios', 'senhas', 'emails_recebidos', 'notificacoes'
+    'atividades', 'relatorios_diarios', 'senhas', 'emails_recebidos', 'notificacoes',
+    'contas_financeiras', 'contratos_honorarios', 'repasses'
   ]
   loop
     perform criar_colecao(t);
   end loop;
   foreach t in array array[
     'config', 'corretores', 'clientes', 'processos', 'registros', 'audiencias', 'intimacoes',
-    'compromissos', 'tarefas', 'mensagens', 'pedidos_protocolo', 'lancamentos', 'atividades', 'emails_recebidos'
+    'compromissos', 'tarefas', 'mensagens', 'pedidos_protocolo', 'lancamentos', 'atividades', 'emails_recebidos',
+    'contas_financeiras', 'contratos_honorarios', 'repasses'
   ]
   loop
     execute format('drop policy if exists equipe_acessa on public.%I', t);
     execute format('create policy equipe_acessa on public.%I for all to authenticated
       using (escritorio_id = meu_escritorio() and eh_equipe())
       with check (escritorio_id = meu_escritorio() and eh_equipe())', t);
+  end loop;
+end $$;
+
+-- Financeiro completo (contas, contratos de honorários e repasses): plano General ou acima.
+-- Regra "restritiva": soma-se à regra da equipe (precisa das duas).
+create or replace function public.meu_plano() returns text
+language sql stable security definer set search_path = public as $$
+  select e.plano from escritorios e where e.id = meu_escritorio();
+$$;
+grant execute on function public.meu_plano() to authenticated;
+do $$
+declare t text;
+begin
+  foreach t in array array['contas_financeiras', 'contratos_honorarios', 'repasses'] loop
+    execute format('drop policy if exists plano_financeiro on public.%I', t);
+    execute format('create policy plano_financeiro on public.%I as restrictive for all to authenticated
+      using (ordem_plano(meu_plano()) >= ordem_plano(''general''))
+      with check (ordem_plano(meu_plano()) >= ordem_plano(''general''))', t);
   end loop;
 end $$;
 
