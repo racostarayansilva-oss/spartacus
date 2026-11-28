@@ -483,6 +483,20 @@ end $$;
 revoke execute on function public.plataforma_resumo() from public, anon;
 grant execute on function public.plataforma_resumo() to authenticated;
 
+-- 7b. CRM de cada escritório (Evo CRM) -------------------------------------------------------
+-- Instância própria de cada escritório. O token de SSO só é lido pelo servidor (chave secreta);
+-- ninguém lê nem grava esta tabela pelo app (sem regras de acesso = nada liberado).
+create table if not exists public.integracoes_crm (
+  escritorio_id uuid primary key references escritorios(id) on delete cascade,
+  url text not null,
+  api_url text not null,
+  caminho_sso text not null default '/api/v1/sso/spartacus',
+  token text not null,
+  atualizado_em timestamptz not null default now(),
+  atualizado_por uuid
+);
+alter table integracoes_crm enable row level security;
+
 -- 8. Permissões da API --------------------------------------------------------------------------
 -- Projetos novos do Supabase não liberam mais as tabelas do schema public para a API sozinhos
 -- (sem isto aparece "permission denied for table perfis"). Quem decide o que cada pessoa vê continua
@@ -494,6 +508,7 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.eh_plataforma(), public.meu_escritorio(), public.eh_equipe(), public.eh_advogado() to authenticated;
 -- Tabela que nenhuma pessoa acessa pelo app (só as funções acima, com security definer).
 revoke all on table public.email_entrada_chave from anon, authenticated;
+revoke all on table public.integracoes_crm from anon, authenticated;
 -- Funções internas do limite de usuários: listam e-mails, então ninguém chama direto.
 revoke execute on function public.usuarios_em_uso(uuid) from public, anon, authenticated;
 revoke execute on function public.conferir_limite_usuarios(uuid, text) from public, anon, authenticated;

@@ -1,42 +1,65 @@
-import { afterEach, vi } from 'vitest';
-import { sessaoCrm } from './integracoes/crm';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { configCrmPublica, salvarConfigCrm, sessaoCrm } from './integracoes/crm';
+import type { Sessao } from './auth';
 
-const resposta = (status: number, corpo: unknown) => ({ ok: status < 400, status, json: async () => corpo }) as Response;
+const ESC = '11111111-2222-3333-4444-555555555555';
+const sessao: Sessao = { id: 'u1', nome: 'Ana', email: 'Fulano@Escritorio.com', papel: 'advogado', escritorioId: ESC, token: 't', escritorio: { plano: 'general', situacao: 'ativo' } };
+const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
+const linhaCrm = { url: 'https://crm.escritorio.com.br', api_url: 'https://api-crm.escritorio.com.br', caminho_sso: '/api/v1/sso/spartacus', token: 'segredo' };
 
-const configurar = () => {
-  process.env.CRM_URL = 'https://crm.exemplo.com.br/';
-  process.env.CRM_API_URL = 'https://api-crm.exemplo.com.br';
-  process.env.CRM_SSO_TOKEN = 'segredo';
-};
+let chamadas: { url: string; init: RequestInit }[];
+const simular = (...respostas: Response[]) => vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { chamadas.push({ url, init }); return respostas.shift()!; }));
 
+beforeEach(() => {
+  process.env.SUPABASE_URL = 'https://banco.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_teste';
+  chamadas = [];
+});
 afterEach(() => {
   vi.unstubAllGlobals();
-  delete process.env.CRM_URL;
-  delete process.env.CRM_API_URL;
-  delete process.env.CRM_SSO_TOKEN;
+  delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SECRET_KEY;
 });
 
-describe('Ponte de login do CRM', () => {
-  it('sem variáveis avisa que o CRM não está configurado', async () => {
-    await expect(sessaoCrm('a@b.com')).rejects.toThrow(/CRM_URL/);
+describe('CRM por escritório', () => {
+  it('sem CRM cadastrado avisa que o administrador configura em Integrações', async () => {
+    simular(resposta(200, []));
+    await expect(sessaoCrm(sessao)).rejects.toThrow(/Integrações/);
+    expect(chamadas[0].url).toContain(`integracoes_crm?select=url,api_url,caminho_sso,token&escritorio_id=eq.${ESC}`);
   });
 
-  it('envia o segredo e o e-mail e devolve o token do CRM', async () => {
-    configurar();
-    const f = vi.fn(async () => resposta(200, { access_token: 'tok', expires_in: 3600 }));
-    vi.stubGlobal('fetch', f);
-    const r = await sessaoCrm('Fulano@Escritorio.com');
-    expect(r.url).toBe('https://crm.exemplo.com.br');
+  it('usa a instância e o token do próprio escritório', async () => {
+    simular(resposta(200, [linhaCrm]), resposta(200, { access_token: 'tok', expires_in: 3600 }));
+    const r = await sessaoCrm(sessao);
+    expect(r.url).toBe('https://crm.escritorio.com.br');
     expect(r.token).toBe('tok');
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api-crm.exemplo.com.br/api/v1/sso/ra-connect');
-    expect((init.headers as Record<string, string>)['X-RA-Connect-Token']).toBe('segredo');
-    expect(JSON.parse(String(init.body))).toEqual({ email: 'fulano@escritorio.com' });
+    expect(chamadas[1].url).toBe('https://api-crm.escritorio.com.br/api/v1/sso/spartacus');
+    expect((chamadas[1].init.headers as Record<string, string>)['X-Spartacus-Token']).toBe('segredo');
+    expect(JSON.parse(String(chamadas[1].init.body))).toEqual({ email: 'fulano@escritorio.com' });
   });
 
   it('explica quando o usuário não existe no CRM', async () => {
-    configurar();
-    vi.stubGlobal('fetch', vi.fn(async () => resposta(404, { erro: 'usuario_nao_cadastrado_no_crm' })));
-    await expect(sessaoCrm('x@y.com')).rejects.toThrow(/não está cadastrado no CRM/);
+    simular(resposta(200, [linhaCrm]), resposta(404, { erro: 'usuario_nao_cadastrado_no_crm' }));
+    await expect(sessaoCrm(sessao)).rejects.toThrow(/não está cadastrado no CRM/);
+  });
+
+  it('a tela vê a configuração, mas nunca o token', async () => {
+    simular(resposta(200, [linhaCrm]));
+    const c = await configCrmPublica(sessao);
+    expect(c).toEqual({ url: linhaCrm.url, apiUrl: linhaCrm.api_url, caminhoSso: linhaCrm.caminho_sso, temToken: true });
+    expect(JSON.stringify(c)).not.toContain('segredo');
+  });
+
+  it('salvar com token em branco mantém o token atual e grava só no escritório da sessão', async () => {
+    simular(resposta(200, [linhaCrm]), resposta(201, null));
+    await salvarConfigCrm(sessao, { url: 'https://novo-crm.com.br/', apiUrl: 'https://api.novo-crm.com.br', token: '' });
+    const gravado = JSON.parse(String(chamadas[1].init.body))[0];
+    expect(gravado).toMatchObject({ escritorio_id: ESC, url: 'https://novo-crm.com.br', token: 'segredo' });
+  });
+
+  it('recusa endereço sem https e falta da chave secreta', async () => {
+    simular(resposta(200, []));
+    await expect(salvarConfigCrm(sessao, { url: 'http://crm.com', apiUrl: 'https://api.com', token: 'x' })).rejects.toThrow(/https/);
+    delete process.env.SUPABASE_SECRET_KEY;
+    await expect(sessaoCrm(sessao)).rejects.toThrow(/SUPABASE_SECRET_KEY/);
   });
 });

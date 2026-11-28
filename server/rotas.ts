@@ -7,7 +7,7 @@ import { criacaoDeContaConfigurada, criarConta } from './contas.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
 import { deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
-import { crmConfigurado, sessaoCrm } from './integracoes/crm.js';
+import { configCrmPublica, crmConfiguradoNoEscritorio, removerConfigCrm, salvarConfigCrm, sessaoCrm } from './integracoes/crm.js';
 import { comunicacoesPorOab, paginaComunicacoes } from './integracoes/djen.js';
 import { indiceNorma, senadoNorma, textoArtigo, textoCompleto } from './integracoes/normas.js';
 import { buscarNoCatalogo, detalheNorma, infoCatalogo } from './integracoes/catalogoNormas.js';
@@ -72,7 +72,7 @@ const rotaCpf: Handler = async (r, _p, sessao) => {
 
 /** [método, caminho, função, quem pode, recurso do plano (opcional)] */
 const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'administrador', Recurso?][] = [
-  ['GET', /^status$/, async () =>
+  ['GET', /^status$/, async (_r, _p, sessao) =>
     ok({
       login: { configurado: !!supabaseConfigurado() },
       datajud: { configurado: true, chavePropria: !!env('DATAJUD_API_KEY') },
@@ -86,7 +86,7 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
       stj: { configurado: true },
       gemini: { configurado: geminiConfigurado() },
       deepseek: { configurado: deepseekConfigurado() },
-      crm: { configurado: crmConfigurado() },
+      crm: { configurado: await crmConfiguradoNoEscritorio(sessao) },
       cpf: { configurado: provedoresCpfConfigurados().length > 0 && env('CPF_CONSULTA_HABILITADA') === '1', provedores: provedoresCpfConfigurados() },
     }), 'administrador'],
   // Chamada pelo Email Worker do Cloudflare; a chave é conferida no banco (função receber_email)
@@ -104,10 +104,11 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     if (!deepseekConfigurado()) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY na Vercel.');
     return ok(await resumirFala(r.corpo?.texto));
   }, 'equipe', 'ditado'],
-  ['POST', /^crm\/sessao$/, async (_r, _p, sessao) => {
-    if (!sessao) throw new ErroApi(503, 'O CRM exige login do Spartacus (Supabase).');
-    return ok(await sessaoCrm(sessao.email));
-  }, 'equipe', 'crm'],
+  ['POST', /^crm\/sessao$/, async (_r, _p, sessao) => ok(await sessaoCrm(sessao)), 'equipe', 'crm'],
+  // Instância do CRM do escritório (o token nunca volta para a tela)
+  ['GET', /^crm\/config$/, async (_r, _p, sessao) => ok({ config: await configCrmPublica(sessao) }), 'administrador', 'crm'],
+  ['PUT', /^crm\/config$/, async (r, _p, sessao) => ok({ config: await salvarConfigCrm(sessao, r.corpo) }), 'administrador', 'crm'],
+  ['DELETE', /^crm\/config$/, async (_r, _p, sessao) => ok(await removerConfigCrm(sessao)), 'administrador', 'crm'],
   ['GET', /^publicacoes\/pagina$/, async (r) =>
     ok(await paginaComunicacoes(r.query.oab, r.query.uf, r.query.inicio, r.query.fim, Number(r.query.pagina) || 1)), 'equipe'],
   ['GET', /^publicacoes$/, async (r) => {

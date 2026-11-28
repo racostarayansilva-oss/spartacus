@@ -103,6 +103,10 @@ ok(!anonLeu, 'visitante sem login não lê tabelas');
 let chaveLida = true;
 try { await como(A, `select * from email_entrada_chave`); } catch { chaveLida = false; }
 ok(!chaveLida, 'ninguém lê a chave dos e-mails pelo app');
+await db.query(`insert into integracoes_crm (escritorio_id, url, api_url, token) values ($1, 'https://crm', 'https://api', 'segredo')`, [e1]);
+let crmLido = true;
+try { await como(A, `select token from integracoes_crm`); } catch { crmLido = false; }
+ok(!crmLido, 'nem o administrador lê o token do CRM pelo app');
 ok((await como(A, `select * from emails_recebidos`)).rows.length === 1 && (await como(B, `select * from emails_recebidos`)).rows.length === 0, 'e-mail cai só no escritório da chave');
 
 // E-mails: só a partir do plano Gladiador

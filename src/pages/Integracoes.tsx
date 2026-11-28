@@ -1,6 +1,59 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Topo } from '../components/ui';
+import { Campo, SoPlano, TagPlano, Topo } from '../components/ui';
+
+interface ConfigCrm { url: string; apiUrl: string; caminhoSso: string; temToken: boolean }
+
+/** Instância do Evo CRM deste escritório. O token de SSO é gravado no servidor e nunca volta para a tela. */
+function CrmDoEscritorio() {
+  const [cfg, setCfg] = useState<ConfigCrm | null>(null);
+  const [form, setForm] = useState({ url: '', apiUrl: '', caminhoSso: '/api/v1/sso/spartacus', token: '' });
+  const [msg, setMsg] = useState<{ tipo: 'aviso' | 'erro'; texto: string } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const aplicar = (c: ConfigCrm | null) => {
+    setCfg(c);
+    if (c) setForm({ url: c.url, apiUrl: c.apiUrl, caminhoSso: c.caminhoSso, token: '' });
+  };
+  useEffect(() => {
+    api<{ config: ConfigCrm | null }>('crm/config').then((r) => aplicar(r.config)).catch((e) => setMsg({ tipo: 'erro', texto: e.message }));
+  }, []);
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true); setMsg(null);
+    try {
+      const r = await api<{ config: ConfigCrm }>('crm/config', { method: 'PUT', body: JSON.stringify(form) });
+      aplicar(r.config);
+      setMsg({ tipo: 'aviso', texto: 'CRM salvo. Abra o CRM pelo menu para conferir a conexão.' });
+    } catch (er: any) { setMsg({ tipo: 'erro', texto: er.message }); }
+    setSalvando(false);
+  };
+  const remover = async () => {
+    setMsg(null);
+    try { await api('crm/config', { method: 'DELETE' }); aplicar(null); setForm({ url: '', apiUrl: '', caminhoSso: '/api/v1/sso/spartacus', token: '' }); setMsg({ tipo: 'aviso', texto: 'CRM desconectado.' }); }
+    catch (er: any) { setMsg({ tipo: 'erro', texto: er.message }); }
+  };
+  return (
+    <form className="cartao grade" style={{ gap: 12 }} onSubmit={salvar}>
+      <p className="mudo" style={{ margin: 0 }}>
+        Cada escritório usa a própria instância do Evo CRM. A equipe entra no CRM já logada, pelo e-mail do Spartacus (o usuário precisa existir no CRM).
+        {cfg ? ' Situação: conectado.' : ' Situação: não configurado.'}
+      </p>
+      <div className="grade-2">
+        <Campo rotulo="Endereço do CRM"><input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://crm.seuescritorio.com.br" required /></Campo>
+        <Campo rotulo="Endereço da API do CRM"><input value={form.apiUrl} onChange={(e) => setForm({ ...form, apiUrl: e.target.value })} placeholder="https://api-crm.seuescritorio.com.br" required /></Campo>
+        <Campo rotulo="Caminho do SSO"><input value={form.caminhoSso} onChange={(e) => setForm({ ...form, caminhoSso: e.target.value })} className="mono" /></Campo>
+        <Campo rotulo={cfg?.temToken ? 'Token de SSO (em branco mantém o atual)' : 'Token de SSO'}>
+          <input type="password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} autoComplete="off" required={!cfg?.temToken} />
+        </Campo>
+      </div>
+      {msg && <div className={msg.tipo} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</div>}
+      <div className="flex">
+        <button className="btn primario" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar CRM'}</button>
+        {cfg && <button className="btn fantasma" type="button" onClick={remover}>Desconectar</button>}
+      </div>
+    </form>
+  );
+}
 
 const NOMES: Record<string, [string, string]> = {
   datajud: ['DataJud (CNJ)', 'Capa e movimentações pelo número CNJ. Gratuito.'],
@@ -14,6 +67,7 @@ const NOMES: Record<string, [string, string]> = {
   stj: ['STJ — dados abertos', 'Conjuntos de dados abertos. Gratuito.'],
   gemini: ['Gemini (Google)', 'Resumo Inteligente do processo. Pago por uso — precisa de GEMINI_API_KEY.'],
   cpf: ['Consulta por CPF', 'Judit, Escavador, Vigilant ou Jusneural. Pago — precisa de contrato e chave.'],
+  crm: ['CRM do escritório (Evo CRM)', 'Instância própria do escritório, configurada abaixo.'],
 };
 
 type Teste = { id: string; rotulo: string; placeholder: string; padrao: string; rota: (v: string) => string; dica?: string };
@@ -54,6 +108,8 @@ export default function Integracoes() {
           </tbody>
         </table>
       </div>
+      <h2 className="secao">CRM do escritório <TagPlano recurso="crm" /></h2>
+      <div className="mt"><SoPlano recurso="crm"><CrmDoEscritorio /></SoPlano></div>
       <h2 className="secao">Testes</h2>
       <div className="grade g2 mt">{TESTES.map((t) => <CaixaTeste key={t.id} t={t} />)}</div>
     </>
