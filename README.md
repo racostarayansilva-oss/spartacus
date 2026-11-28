@@ -15,9 +15,12 @@ Software jurídico **SaaS e white label** para escritórios de advocacia. Cada e
 | **Plataforma** (`/plataforma`) | Equipe Spartacus cria escritórios, acompanha a implantação (9 passos, cronômetro contra a meta de 3h, tempo médio), define plano, situação (implantação, ativo, suspenso, cancelado), domínios próprios, módulos ligados e WhatsApp de cada um |
 | **Multi-escritório** | Toda tabela tem `escritorio_id`; as regras do banco (RLS) só deixam cada pessoa ler e gravar o próprio escritório. Escritório suspenso perde o acesso na hora. Testado em Postgres real com `npm run test:banco` |
 | **White label** | Nome, nome curto, logo e duas cores por escritório. As cores viram o tema inteiro (claro e escuro), com contraste corrigido automaticamente. Login, página inicial, documentos (cabeçalho, marca d'água) e resumo do WhatsApp saem com a marca do escritório |
-| **Acesso** | O administrador libera e-mails em Configurações; a pessoa cria a senha em "Primeiro acesso" no endereço do escritório. Login de um escritório não entra no endereço de outro |
+| **Planos** | Recruta, Gladiador, General e Imperador (`src/lib/planos.ts`). O plano fica no cadastro do escritório e só a plataforma muda; a tela, a API e o banco conferem o que cada um libera e o limite de usuários (3, 10, 25, sem limite) |
+| **Acesso** | Em Configurações → Equipe e acessos, o administrador cria a conta com senha provisória (troca no primeiro acesso) ou só libera o e-mail para a pessoa criar a senha em "Primeiro acesso". Login de um escritório não entra no endereço de outro |
+| **CRM** | Cada escritório conecta a própria instância do Evo CRM em Integrações; o token fica só no servidor |
+| **Financeiro** | Lançamentos e RPVs em todos os planos; a partir do General: contratos de honorários com parcelas, fluxo de caixa, DRE, contas com conciliação e repasses de alvarás ao cliente |
 | **Área de trabalho** | Barra do topo com busca global (cliente, CPF, nº do processo; atalho `/`) e botão **Novo**; indicadores do dia; **Meu dia / Equipe** (atrasados, hoje, próximos 7 dias: prazos, atividades, audiências); publicações novas; clientes recentes; ferramentas em cartões |
-| **Monitor** | DJEN (7h e 13h) e DataJud (6h, 12h e 18h) rodam para todos os escritórios ativos, cada um com as próprias OABs, avisos e WhatsApp |
+| **Monitor** | DJEN (7h e 13h) e DataJud (6h, 12h e 18h) rodam para os escritórios ativos com o monitor no plano (Gladiador ou acima), cada um com as próprias OABs, avisos no sino e resumo no WhatsApp do escritório |
 
 Módulos: Clientes e dossiê, Processos (DataJud, fases, resumo por IA), Publicações (DJEN), Prazos e agenda, Atividades (quadro), Documentos (procuração, contrato, declarações), E-mails dos clientes, Painel, Produção, Financeiro, Normas (234 mil normas federais), Decisões por CPF, Ferramentas de PDF, Ditado, CRM, Diretório de senhas.
 
