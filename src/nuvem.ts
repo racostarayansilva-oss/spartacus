@@ -6,6 +6,7 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { DOMINIO_PLATAFORMA, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { definirEscritorio, EscritorioPublico, hostDoEscritorio, marcaAtual } from './marca';
 import type { PlanoId } from './lib/planos';
+import { marcarCavalgada } from './components/Cavalgada';
 import { Banco, bancoVazio, Config, MODO_NUVEM, obter, registrarSincronizador, substituir, Usuario } from './store';
 
 export const supabase: SupabaseClient | null = MODO_NUVEM
@@ -354,12 +355,14 @@ function ouvirSessao(convite: boolean) {
 export async function entrar(email: string, senha: string) {
   const { error } = await supabase!.auth.signInWithPassword({ email, password: senha });
   if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message);
+  marcarCavalgada();
 }
 
 /** Primeiro acesso: cria o login com o e-mail liberado pelo escritório. Devolve false quando o Supabase exige confirmar o e-mail. */
 export async function criarConta(email: string, senha: string): Promise<boolean> {
   const { data, error } = await supabase!.auth.signUp({ email, password: senha, options: { emailRedirectTo: window.location.origin + '/' } });
   if (error) throw new Error(/registered|already/i.test(error.message) ? 'Este e-mail já tem senha. Clique em “Já tenho senha” ou em “Esqueci a senha”.' : error.message);
+  if (data.session) marcarCavalgada();
   return !!data.session;
 }
 
@@ -397,6 +400,7 @@ export async function definirNovaSenha(senha: string) {
   const { data } = await supabase!.auth.getSession();
   if (data.session) {
     entrandoComo = null;
+    marcarCavalgada();
     await aoEntrar({ ...data.session, user: atualizado.user ?? data.session.user });
   }
 }

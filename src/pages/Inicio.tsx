@@ -6,6 +6,7 @@ import { nomeExibido, PRODUTO, SLOGAN, useMarca } from '../marca';
 import { Capacete, Icone, LogoSpartacus } from '../components/icones';
 import { formatarComSemana, hoje } from '../lib/datas';
 import { prazoJudicial } from '../lib/prazos';
+import { PLANOS, RECURSOS, recursosDoPlano } from '../lib/planos';
 import '../inicio.css';
 
 const FLUXO: { n: string; titulo: string; texto: string }[] = [
@@ -22,6 +23,16 @@ const MODULOS: { icone: string; titulo: string; texto: string }[] = [
   { icone: 'tarefas', titulo: 'Tarefas', texto: 'Quadro por dia, pontos por complexidade, comentários e histórico.' },
   { icone: 'financeiro', titulo: 'Financeiro', texto: 'Contratos de honorários, fluxo de caixa, DRE, contas e repasses ao cliente.' },
   { icone: 'clientes', titulo: 'Previdenciário rural', texto: 'Triagem do grupo familiar: aposentadoria rural, salário-maternidade e BPC.' },
+];
+
+/** O que todo plano tem (o Recruta é a base dos outros). */
+const BASE_RECRUTA = [
+  'Clientes e dossiê',
+  'Processos, com consulta ao DataJud',
+  'Publicações do DJEN pelas OABs do escritório',
+  'Prazos, agenda e atividades',
+  'Documentos, normas e ferramentas de PDF',
+  'Lançamentos financeiros e RPVs',
 ];
 
 /** Prévia viva: um prazo de 15 dias úteis disponibilizado hoje, calculado pelas regras reais do sistema. */
@@ -100,6 +111,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
         <nav className="pub-nav" aria-label="Seções">
           <a href="#fluxo">Como funciona</a>
           <a href="#modulos">Módulos</a>
+          {!escritorio && <a href="#planos">Planos</a>}
         </nav>
         <Link to={destinoEntrar} className="pub-btn pub-btn-contorno">{rotulo}</Link>
       </header>
@@ -107,7 +119,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
       <main>
         {!escritorio && (
           <section className="pub-abertura" aria-label="Spartacus · software jurídico">
-            <LogoSpartacus forma="empilhada" tamanho={64} />
+            <LogoSpartacus forma="empilhada" tamanho={64} animada />
             <span className="pub-filete" aria-hidden="true" />
             <p>{SLOGAN}</p>
           </section>
@@ -167,6 +179,38 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
           </div>
           </div>
         </section>
+
+        {!escritorio && (
+          <section id="planos" className="pub-secao pub-pergaminho">
+            <div className="pub-dentro">
+              <div className="pub-secao-cab">
+                <p className="pub-sobretitulo">Planos</p>
+                <h2>Do primeiro processo ao escritório inteiro.</h2>
+                <p className="pub-lead" style={{ margin: '18px auto 0' }}>Quatro patentes. Cada uma inclui tudo da anterior, e o escritório sobe de plano quando precisar.</p>
+              </div>
+              <div className="pub-planos">
+                {PLANOS.map((p, i) => {
+                  const anteriores = i ? recursosDoPlano(PLANOS[i - 1].id) : [];
+                  const novos = recursosDoPlano(p.id).filter((r) => !anteriores.includes(r));
+                  const itens = i === 0 ? BASE_RECRUTA : novos.map((r) => RECURSOS[r].nome);
+                  return (
+                    <article key={p.id} className={`pub-plano pub-plano-${p.id}`}>
+                      <span className="pub-plano-patente" aria-hidden="true">{'I'.repeat(i + 1)}</span>
+                      <h3>{p.nome}</h3>
+                      <p className="pub-plano-usuarios">{p.usuarios === null ? 'Usuários sem limite' : `Até ${p.usuarios} usuários`}</p>
+                      {i > 0 && <p className="pub-plano-inclui">Tudo do {PLANOS[i - 1].nome}{itens.length ? ', mais:' : '.'}</p>}
+                      <ul>
+                        {itens.map((t) => <li key={t}>{t}</li>)}
+                        {p.usuarios === null && <li>Equipe do tamanho que o escritório precisar</li>}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
+              <p className="pub-planos-nota">O plano é definido na contratação e só a equipe Spartacus altera. Todos os planos têm os dados isolados por escritório e a marca do próprio escritório.</p>
+            </div>
+          </section>
+        )}
 
         <section className={`pub-final${escritorio ? ' escritorio' : ''}`}>
           <h2>{escritorio ? 'Pronto para começar o dia?' : 'Pronto para a batalha?'}</h2>

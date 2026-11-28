@@ -93,8 +93,8 @@ export const CAPACETE_ELMO = 'M17 54A33 33 0 0 1 83 54V118L62 108V78L72 72V66L54
 export function Capacete({ tamanho = 32, className = '' }: { tamanho?: number; className?: string }) {
   return (
     <svg viewBox="0 0 100 120" width={(tamanho * 100) / 120} height={tamanho} aria-hidden="true" className={`capacete ${className}`} fill="currentColor">
-      <path d={CAPACETE_CRISTA} />
-      <path d={CAPACETE_ELMO} />
+      <path className="capacete-crista" d={CAPACETE_CRISTA} />
+      <path className="capacete-elmo" d={CAPACETE_ELMO} />
     </svg>
   );
 }
@@ -104,11 +104,11 @@ export function Capacete({ tamanho = 32, className = '' }: { tamanho?: number; c
  * Usa a cor do texto do lugar onde está; `tamanho` é a altura das letras do nome, em px.
  * `forma`: horizontal (capacete ao lado), nome (só o nome) ou empilhada (capacete em cima, como na abertura).
  */
-export function LogoSpartacus({ tamanho = 22, forma = 'horizontal', subtitulo = true, className = '' }: {
-  tamanho?: number; forma?: 'horizontal' | 'nome' | 'empilhada'; subtitulo?: boolean; className?: string;
+export function LogoSpartacus({ tamanho = 22, forma = 'horizontal', subtitulo = true, animada = false, className = '' }: {
+  tamanho?: number; forma?: 'horizontal' | 'nome' | 'empilhada'; subtitulo?: boolean; /** entrada animada: o elmo sobe, a crista pousa, o nome se fecha */ animada?: boolean; className?: string;
 }) {
   return (
-    <span className={`logo-spartacus logo-${forma} ${className}`} style={{ fontSize: tamanho }} role="img" aria-label="Spartacus · software jurídico">
+    <span className={`logo-spartacus logo-${forma}${animada ? ' logo-animada' : ''} ${className}`} style={{ fontSize: tamanho }} role="img" aria-label="Spartacus · software jurídico">
       {forma !== 'nome' && <Capacete tamanho={forma === 'empilhada' ? tamanho * 2.3 : tamanho * (subtitulo ? 1.55 : 1.25)} />}
       <span className="logo-texto" aria-hidden="true">
         <b>SPARTACUS</b>

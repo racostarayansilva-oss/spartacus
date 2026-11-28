@@ -13,7 +13,7 @@ function Moldura({ titulo, subtitulo, voltar, children }: { titulo: string; subt
   return (
     <div className="acesso">
       <aside className="acesso-painel">
-        {escritorio && marca.logo ? <img src={marca.logo} alt="" className="acesso-painel-logo" /> : <Capacete tamanho={84} />}
+        {escritorio && marca.logo ? <img src={marca.logo} alt="" className="acesso-painel-logo" /> : <Capacete tamanho={84} className="capacete-animado" />}
         <p className="acesso-chamada">
           {escritorio ? marca.nome : <>Forjado para a guerra.<br />Feito para vencer.</>}
         </p>

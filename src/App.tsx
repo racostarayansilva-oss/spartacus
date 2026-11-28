@@ -33,6 +33,7 @@ import { BuscaGlobal, NovoRapido } from './components/BarraTopo';
 import { MENU_MOVEL, menuVisivel, rotaLiberada, SECOES, Secao } from './menu';
 import { nomeExibido, useMarca } from './marca';
 import { rotasBloqueadas } from './lib/planos';
+import { Cavalgada } from './components/Cavalgada';
 
 export default function App() {
   const n = useNuvem();
@@ -87,6 +88,7 @@ function Aplicativo() {
 
   return (
     <div className="app">
+      <Cavalgada />
       <aside className="lateral">
         <NavLink to="/" className="marca">
           {!marca.logo && !escritorio ? <LogoSpartacus tamanho={17} subtitulo={false} /> : (
