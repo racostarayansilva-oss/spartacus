@@ -19,9 +19,7 @@ await db.exec(`
 await db.exec(schema);
 await db.exec(schema); // repetível
 console.log('ok - schema roda duas vezes');
-await db.exec(`grant usage on schema public to anon, authenticated;
-  grant all on all tables in schema public to authenticated; grant select on all tables in schema public to anon;
-  grant usage, select on all sequences in schema public to authenticated;`);
+// As permissões da API vêm só do schema.sql (como num projeto novo do Supabase, que não libera nada sozinho).
 
 const PLAT = '00000000-0000-0000-0000-0000000000aa';
 const A = '00000000-0000-0000-0000-00000000000a';
@@ -98,7 +96,13 @@ await como(PLAT, `update escritorios set situacao = 'ativo' where id = $1`, [e1]
 const chave = (await como(A, `select gerar_chave_email() k`)).rows[0].k;
 await db.exec(`set role anon`);
 await db.query(`select receber_email($1, 'x@y', 'de', 'assunto', 'texto', '', '[]', now())`, [chave]);
+let anonLeu = true;
+try { await db.query(`select * from perfis`); } catch { anonLeu = false; }
 await db.exec('reset role');
+ok(!anonLeu, 'visitante sem login não lê tabelas');
+let chaveLida = true;
+try { await como(A, `select * from email_entrada_chave`); } catch { chaveLida = false; }
+ok(!chaveLida, 'ninguém lê a chave dos e-mails pelo app');
 ok((await como(A, `select * from emails_recebidos`)).rows.length === 1 && (await como(B, `select * from emails_recebidos`)).rows.length === 0, 'e-mail cai só no escritório da chave');
 
 // Resumo da plataforma

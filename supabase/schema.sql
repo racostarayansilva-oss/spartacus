@@ -407,3 +407,15 @@ begin
 end $$;
 revoke execute on function public.plataforma_resumo() from public, anon;
 grant execute on function public.plataforma_resumo() to authenticated;
+
+-- 8. Permissões da API --------------------------------------------------------------------------
+-- Projetos novos do Supabase não liberam mais as tabelas do schema public para a API sozinhos
+-- (sem isto aparece "permission denied for table perfis"). Quem decide o que cada pessoa vê continua
+-- sendo as regras de acesso (RLS), ligadas em TODAS as tabelas acima.
+-- Visitante sem login (anon) não lê tabela nenhuma: só usa marca_publica, dominio_permitido e receber_email.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.eh_plataforma(), public.meu_escritorio(), public.eh_equipe(), public.eh_advogado() to authenticated;
+-- Tabela que nenhuma pessoa acessa pelo app (só as funções acima, com security definer).
+revoke all on table public.email_entrada_chave from anon, authenticated;
