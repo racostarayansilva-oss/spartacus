@@ -561,6 +561,17 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.eh_plataforma(), public.meu_escritorio(), public.eh_equipe(), public.eh_advogado() to authenticated;
+-- Chave SECRETA (service_role), usada só pelo servidor: monitor automático, CRM por escritório,
+-- e-mails da plataforma e criação de contas. Ela ignora as regras de acesso, mas projetos novos do
+-- Supabase também não lhe dão permissão nas tabelas (sem isto: "permission denied for table escritorios").
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+    grant select, insert, update, delete on all tables in schema public to service_role;
+    grant usage, select on all sequences in schema public to service_role;
+    grant execute on all functions in schema public to service_role;
+  end if;
+end $$;
 -- Tabela que nenhuma pessoa acessa pelo app (só as funções acima, com security definer).
 revoke all on table public.email_entrada_chave from anon, authenticated;
 revoke all on table public.integracoes_crm from anon, authenticated;

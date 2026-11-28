@@ -8,7 +8,7 @@ const db = new PGlite();
 const ok = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCode = 1; } else console.log('ok -', m); };
 
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
@@ -166,6 +166,15 @@ ok(/check/i.test(erro || ''), 'só aceita os 4 planos');
 let listou = true;
 try { await como(A, `select * from usuarios_em_uso($1)`, [e2]); } catch { listou = false; }
 ok(!listou, 'ninguém lista os e-mails de outro escritório pelo limite');
+
+// Chave secreta (servidor): lê todos os escritórios e grava e-mails da plataforma, como num projeto novo do Supabase
+await db.exec('set role service_role');
+const nEsc = (await db.query(`select count(*)::int n from escritorios`)).rows[0].n;
+const nCrm = (await db.query(`select count(*)::int n from integracoes_crm`)).rows[0].n;
+const idServ = (await db.query(`select receber_email_plataforma('maria.souza.k3f9.silva@clientes.spartacus.adv.br', '', 'pelo servidor', '', '', '[]', now()) id`)).rows[0].id;
+await db.query(`update processos set dados = dados where escritorio_id = $1`, [e1]);
+await db.exec('reset role');
+ok(nEsc === 2 && nCrm === 1 && !!idServ, 'chave secreta do servidor lê escritórios, CRM e grava e-mails');
 
 // Resumo da plataformaok((await como(PLAT, `select * from plataforma_resumo()`)).rows.length === 2, 'resumo da plataforma');
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');
