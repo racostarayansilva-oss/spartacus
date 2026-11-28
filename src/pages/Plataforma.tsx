@@ -314,7 +314,7 @@ export default function Plataforma({ sozinha = false }: { sozinha?: boolean }) {
   return (
     <div className="plataforma-sozinha">
       <header className="plat-topo">
-        <span className="marca"><LogoSpartacus largura={150} /><b className="sr-only">{PRODUTO}</b></span>
+        <span className="marca"><LogoSpartacus tamanho={17} /><b className="sr-only">{PRODUTO}</b></span>
         <button className="btn pequeno" onClick={() => sair()}>Sair</button>
       </header>
       <main className="principal">{corpo}</main>

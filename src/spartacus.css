@@ -20,7 +20,7 @@
 
 /* ---------- Barra lateral ---------- */
 .nav-secao { display: flex; flex-direction: column; gap: 1px; }
-.nav-titulo { font-size: 12px; font-weight: 600; color: var(--texto-2); padding: 0 12px 4px; }
+.nav-titulo { font-size: 10.5px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze); padding: 6px 24px 6px; }
 .marca-logo { border-radius: var(--raio-sm); object-fit: contain; background: #fff; }
 .lateral-usuario { color: var(--texto-forte); font-weight: 600; }
 .lateral-produto { margin: 12px 0 0; font-size: 11px; color: var(--texto-3); }
@@ -77,40 +77,39 @@
 /* ---------- Área de trabalho ---------- */
 .area-trabalho { gap: 32px; }
 
-/* Faixa escura de abertura: a troca de superfície é o divisor */
-.at-hero {
-  background: var(--faixa); color: #f5f5f7; border-radius: var(--raio-xl);
-  padding: 48px 48px 36px; display: flex; flex-direction: column; gap: 36px;
-}
-.at-hero-data { margin: 0 0 10px; font-size: 14px; color: #a1a1a6; }
-.at-hero h1 { color: #fff; font-size: 48px; line-height: 1.07; letter-spacing: -0.03em; }
-.at-hero-lead { margin: 14px 0 0; font-size: 21px; line-height: 1.3; color: #d2d2d7; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-.at-hero-lead em { font-style: normal; font-weight: 600; color: var(--destaque); }
-.at-hero-escritorio { font-size: 14px; color: #a1a1a6; }
-.at-indicadores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid rgba(255, 255, 255, 0.14); }
+/* "Campo de batalha": título + ação, números em cartões brancos, frentes de batalha em tabela */
+.at-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.at-cabecalho .subtitulo { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.at-cabecalho .subtitulo em { font-style: normal; font-weight: 600; color: var(--primario); }
+.at-cabecalho .btn.primario { min-height: 50px; padding: 0 28px; font-size: 13px; }
+.at-indicadores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
 .at-indicador {
-  display: flex; flex-direction: column; gap: 6px; padding: 20px 20px 4px 0; color: #d2d2d7 !important; text-decoration: none !important;
-  transition: transform 0.12s ease;
+  display: flex; flex-direction: column; gap: 14px; padding: 26px 24px 24px; min-width: 0;
+  background: var(--superficie); border: 1px solid var(--borda);
+  color: var(--texto-2) !important; text-decoration: none !important; transition: border-color 0.12s ease;
 }
-.at-indicador + .at-indicador { padding-left: 20px; border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.at-indicador:active { transform: scale(0.97); }
-.at-indicador .valor { font-family: var(--fonte-titulo); font-size: 40px; font-weight: 600; color: #fff; line-height: 1.05; letter-spacing: -0.02em; }
-.at-indicador .rotulo { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.3; color: #a1a1a6; }
-.at-indicador:hover .rotulo { color: #fff; }
-.at-indicador.alerta .valor { color: #ff6961; }
-@media (max-width: 1100px) {
-  .at-indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .at-indicador:nth-child(4) { padding-left: 0; border-left: 0; }
-}
+.at-indicador:hover { border-color: var(--borda-forte); }
+.at-indicador .rotulo { font-size: 14px; line-height: 1.3; color: var(--texto-2); }
+.at-indicador .valor { font-family: var(--fonte-titulo); font-size: 42px; font-weight: 800; color: var(--texto-forte); line-height: 1; letter-spacing: -0.01em; }
+.at-indicador.vitoria .valor, .at-indicador.alerta .valor { color: var(--primario); }
+@media (max-width: 1200px) { .at-indicadores { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .at-hero { padding: 32px 22px 24px; gap: 24px; }
-  .at-hero h1 { font-size: 34px; }
-  .at-hero-lead { font-size: 17px; }
-  .at-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .at-indicador, .at-indicador + .at-indicador, .at-indicador:nth-child(4) { padding: 16px 12px 4px 0; border-left: 0; }
-  .at-indicador:nth-child(even) { padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+  .at-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .at-indicador { padding: 18px 16px; gap: 10px; }
   .at-indicador .valor { font-size: 32px; }
+  .at-cabecalho .btn.primario { width: 100%; }
 }
+
+.at-frentes { padding: 0; }
+.at-frentes .at-secao-cab { padding: 22px 24px 18px; margin: 0; border-bottom: 1px solid var(--borda); }
+.at-frentes .at-secao-cab h2, .at-secao > .at-secao-cab h2 { flex: 1; }
+.at-frentes table { font-size: 14px; }
+.at-frentes td { padding: 18px 24px; vertical-align: middle; }
+.at-frentes tr:last-child td { border-bottom: 0; }
+.at-frentes .situacao-frente { font-weight: 700; color: var(--texto-forte); white-space: nowrap; }
+.at-frentes .situacao-frente.vitoria { color: var(--primario); }
+.at-frentes .vazio { padding: 20px 24px; }
+@media (max-width: 640px) { .at-frentes td { padding: 14px 16px; } .at-frentes td.fase { display: none; } }
 
 .at-colunas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 1000px) { .at-colunas { grid-template-columns: minmax(0, 1fr); } }
@@ -127,7 +126,7 @@
 .dia-grupo li + li .dia-item { border-top: 1px solid var(--borda); }
 .dia-item { display: flex; align-items: center; gap: 14px; padding: 12px 8px; color: var(--texto) !important; text-decoration: none !important; }
 .dia-item:hover { background: var(--superficie-2); border-radius: var(--raio-md); }
-.dia-icone { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--primario-suave); color: var(--primario); }
+.dia-icone { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: var(--primario-suave); color: var(--primario); }
 .dia-item.audiencia .dia-icone { background: var(--info-suave); color: var(--info); }
 .dia-item.prazo .dia-icone { background: var(--ambar-suave); color: var(--ambar); }
 .dia-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -166,18 +165,16 @@
 
 /* ---------- Marca (white label) ---------- */
 .form-marca { display: flex; flex-direction: column; gap: 14px; }
-.previa-marca { display: flex; border: 1px solid var(--borda); border-radius: var(--raio-xl); overflow: hidden; min-height: 170px; }
-.previa-lateral { width: 200px; flex: none; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; background: #f5f5f7; color: #1d1d1f; border-right: 1px solid #e5e5ea; }
-.previa-logo { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px; min-width: 0; }
-.previa-logo b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.previa-logo img { width: 28px; height: 28px; border-radius: 7px; object-fit: contain; background: #fff; flex: none; }
-.previa-item { font-size: 13px; padding: 6px 12px; border-radius: 980px; color: #1d1d1f; }
-.previa-corpo { flex: 1; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; align-content: center; background: #fff; color: #1d1d1f; }
-.previa-faixa { background: #1d1d1f; color: #fff; border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.previa-faixa em { font-style: normal; }
-@media (max-width: 560px) { .previa-marca { flex-direction: column; } .previa-lateral { width: auto; border-right: 0; border-bottom: 1px solid #e5e5ea; } }
-.acesso-escritorio { font-size: 14px; color: var(--pub-texto-2); }
-.acesso-marca img { object-fit: contain; background: #fff; }
+.previa-marca { display: flex; border: 1px solid var(--borda); overflow: hidden; min-height: 170px; }
+.previa-lateral { width: 200px; flex: none; padding: 14px 0; display: flex; flex-direction: column; gap: 2px; background: var(--ferro); color: var(--marmore); }
+.previa-logo { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; min-width: 0; }
+.previa-logo b { font-family: var(--fonte-titulo); font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.previa-logo img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.previa-item { font-size: 13px; padding: 7px 14px; color: var(--marmore); }
+.previa-corpo { flex: 1; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; align-content: center; background: var(--marmore); color: var(--ferro); }
+.previa-faixa { background: #fff; color: var(--ferro); border: 1px solid #e3dcd1; padding: 10px 16px; font-size: 15px; font-weight: 600; }
+.previa-faixa em { font-family: var(--fonte-titulo); font-style: normal; font-weight: 800; }
+@media (max-width: 560px) { .previa-marca { flex-direction: column; } .previa-lateral { width: auto; } }
 
 /* ---------- Plataforma ---------- */
 .plataforma .cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
@@ -221,15 +218,17 @@
   .at-colunas, .at-lado, .area-trabalho { min-width: 0; }
 }
 
-/* ---------- Identidade Spartacus (só quando não há escritório: produto, demonstração, plataforma) ---------- */
-.logo-spartacus { display: inline-flex; }
-.logo-spartacus img, .marca img { display: block; height: auto; max-width: 100%; }
-.so-escuro { display: none !important; }
-:root[data-theme='dark'] .so-claro { display: none !important; }
-:root[data-theme='dark'] .so-escuro { display: block !important; }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'] .so-claro { display: none !important; }
-  :root[data-theme='system'] .so-escuro { display: block !important; }
-}
-.lateral .marca:has(.logo-spartacus) { padding: 2px 6px 4px; }
+/* ---------- Identidade Spartacus: capacete + SPARTACUS (Montserrat) + SOFTWARE JURÍDICO (Inter espaçada) ---------- */
+.logo-spartacus { display: inline-flex; align-items: center; gap: 0.75em; color: inherit; line-height: 1; }
+.logo-spartacus .capacete { flex: none; display: block; }
+.logo-texto { display: flex; flex-direction: column; gap: 0.55em; }
+.logo-texto b { font-family: var(--fonte-titulo); font-weight: 800; font-size: 1em; letter-spacing: 0.14em; line-height: 1; margin-right: -0.14em; }
+.logo-texto small { font-family: var(--fonte-texto); font-weight: 400; font-size: 0.36em; letter-spacing: 0.6em; line-height: 1; white-space: nowrap; }
+.logo-empilhada { flex-direction: column; gap: 0.8em; text-align: center; }
+.logo-empilhada .logo-texto { align-items: center; gap: 0.9em; }
+.logo-empilhada .logo-texto small { font-size: 0.25em; letter-spacing: 0.62em; margin-right: -0.62em; }
+.logo-nome .logo-texto small { font-size: 0.34em; }
+.lateral .marca .logo-spartacus { color: #fff; }
+.marca img { display: block; height: auto; max-width: 100%; }
+.marca-logo { background: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

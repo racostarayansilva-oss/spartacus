@@ -1,59 +1,64 @@
 # Sistema visual do Spartacus
 
-Baseado numa análise de "interface de galeria": a interface recua e o conteúdo (prazos, processos, clientes) fala. Adaptado para um sistema de trabalho denso e white label.
+**Spartacus: onde processos são batalhas e a vitória é lei.**
 
-## Princípios
+A interface é sóbria e firme: fundo de mármore, cartões brancos com fio fino, lateral em ferro, uma cor de ação (vermelho) e o bronze como assinatura. Adaptado para um sistema de trabalho denso e white label.
 
-- **Uma cor de ação só**: `--primario`, a cor do escritório. Links, botões principais, item ativo do menu, foco. Nada mais usa cor de marca.
-- **Destaque (verde-limão por padrão) é assinatura**, não ação: aparece só sobre faixas escuras (número de abertura da Área de trabalho, numeração da página inicial).
-- **A troca de superfície é o divisor**: fundo pergaminho `#f5f5f7`, cartões brancos com fio `#e5e5ea`, faixa quase preta `#1d1d1f` para abrir a Área de trabalho e a seção "Como funciona".
-- **Sem sombra na interface.** A única sombra (`--sombra-objeto`: `rgba(0,0,0,.22) 3px 5px 30px`) fica em objetos apoiados numa superfície: a folha do editor de documentos e a prévia do produto na página inicial.
+## Cores
+
+| Nome | Código | Uso |
+|---|---|---|
+| Vermelho Espartano | `#A80F17` | cor de ação padrão (`--primario`): botão principal, item ativo do menu, links, números de vitória, painel do login, abertura do site |
+| Ferro | `#120D0D` | barra lateral (nos dois temas), texto, faixas escuras, rodapé do site |
+| Mármore | `#F6F2EC` | fundo do tema claro, lado do formulário no login |
+| Bronze | `#C6A064` | filete (traço curto sob a assinatura e no login), numeração da faixa escura; nunca ação |
+
+- **Uma cor de ação só**: `--primario`, a cor do escritório (white label). Sem cor própria, é o Vermelho Espartano. `src/marca.ts` ajusta o contraste para o tema claro e o escuro.
+- **Bronze é assinatura**, não ação.
+- **Lateral sempre ferro**; o item ativo é um bloco cheio na cor de ação, de ponta a ponta.
+- **Sem sombra na interface.** A única sombra (`--sombra-objeto`) fica na folha do editor de documentos e na prévia do produto na página inicial.
 - **Sem gradientes decorativos.**
-- **Barras fixas em vidro fosco** (`backdrop-filter: saturate(180%) blur(20px)`): lateral, topo, barra do celular, painéis suspensos.
+
+Tema escuro: base ferro (`#0D0909`, superfícies `#171111`/`#1F1818`); a cor de ação é clareada até 4,5:1.
 
 ## Tipografia
 
-Fonte do sistema (SF Pro no Mac/iPhone), Inter nos demais. Pesos 300/400/600/700, sem 500.
+**Montserrat** nos títulos, números e botões; **Inter** no texto.
 
-| Uso | Tamanho | Peso | Espaçamento |
+| Uso | Fonte | Tamanho | Peso |
 |---|---|---|---|
-| Abertura (Área de trabalho, página inicial) | 48–64px | 600 | −0,03em |
-| Título de página (h1) | 34px | 600 | −0,022em |
-| Título de seção/cartão (h2) | 21px | 600 | −0,012em |
-| Texto | 15px / 1,47 | 400 | −0,01em |
-| Legenda | 12–13px | 400 | — |
+| Nome SPARTACUS | Montserrat | — | 800, espaçamento 0,14em, caixa alta |
+| SOFTWARE JURÍDICO | Inter | 0,4× o nome | 400, espaçamento 0,62em |
+| Chamada (login, site) | Montserrat | 34–58px | 800 |
+| Título de página (h1) | Montserrat | 30px | 700 |
+| Título de seção (h2) | Montserrat | 19px | 700 |
+| Número de indicador | Montserrat | 42px | 800 |
+| Botão principal | Montserrat | 12,5–13px | 700, caixa alta, espaçamento 0,12em |
+| Texto | Inter | 15px / 1,5 | 400 |
+| Rótulo de campo | Inter | 13–14px | 500 |
 
 ## Formas
 
-| Token | Valor | Uso |
-|---|---|---|
-| `--raio-sm` | 8px | logos, utilitários pequenos |
-| `--raio-md` | 11px | campos de formulário, itens de lista |
-| `--raio-xl` | 18px | cartões, modais, faixas |
-| `--raio-pilula` | 980px | botões, busca, abas, etiquetas, item do menu |
+Cantos retos em tudo (os tokens `--raio-*` existem e valem 0). Campos com fio `--borda-campo`; cartões com fio `--borda`.
 
 ## Componentes
 
-- **Botão principal**: pílula na cor primária. **Secundário**: cápsula pérola com fio. **Fantasma**: texto na cor de link. Ao pressionar, `scale(0.95)`.
-- **Abas**: fichas em pílula; a ativa é preenchida com a cor do texto.
-- **Segmentado** (Meus/Equipe): trilho cinza, opção ativa branca.
-- **Foco**: contorno de 2px na cor primária.
-- Toque mínimo de 44px no celular.
-
-Tema escuro: preto `#000`, superfícies `#1d1d1f`/`#272729`, a cor primária é clareada por `src/marca.ts` até ter contraste 4,5:1.
+- **Botão principal**: bloco na cor de ação, texto branco em caixa alta (ex.: `+ NOVO PROCESSO`, `ENTRAR`). **Secundário**: retângulo claro com fio. **Fantasma**: texto na cor de link.
+- **Abas**: texto com traço inferior na cor de ação na aba ativa.
+- **Indicadores** ("Campo de batalha"): cartão branco, rótulo em cinza, número grande em Montserrat; vitórias e alertas na cor de ação.
+- **Tabelas**: cabeçalho em caixa alta pequena; linhas com fio; situação em negrito ("Vitória" na cor de ação, "Em curso" em ferro).
+- **Login**: tela dividida. À esquerda, painel na cor de ação com o capacete, a chamada "Forjado para a guerra. Feito para vencer." e o filete bronze. À direita, sobre mármore, a assinatura, "Acesse sua conta", os campos, `ENTRAR` e "Esqueci minha senha" sublinhado.
+- **Foco**: contorno de 2px na cor de ação. Toque mínimo de 44px no celular.
 
 ## Identidade Spartacus
 
-Vale só onde não há escritório (site do produto, demonstração, login sem escritório, console da Plataforma). Dentro do endereço de um escritório, a marca é a dele (white label).
+Vale só onde não há escritório (site do produto, demonstração, login sem escritório, console da Plataforma). Dentro do endereço de um escritório, a marca é a dele (white label): o painel do login usa a cor dele e o nome dele no lugar da chamada.
 
 | Peça | Arquivo | Uso |
 |---|---|---|
-| Capacete (ícone) | `public/logo.png`, `favicon-*.png`, `apple-touch-icon.png` | favicon, atalho no celular, logo padrão de escritório sem logo |
-| Assinatura horizontal | `public/marca/horizontal-azul.png` / `horizontal-branco.png` | lateral (troca pelo tema), cabeçalho do site, Plataforma, login |
-| Nome (wordmark) | `public/marca/wordmark-azul.png` / `wordmark-branco.png` | rodapé do site |
-| Banner | `public/marca/banner.jpg` | abertura do site do produto |
+| Capacete (vetor) | `Capacete` em `src/components/icones.tsx` | lateral, login, cabeçalho do site, logo padrão de escritório sem logo |
+| Assinatura | `LogoSpartacus` em `src/components/icones.tsx` (formas `horizontal`, `nome`, `empilhada`) | lateral, login, abertura e rodapé do site, Plataforma |
+| Ícone | `public/logo.svg`, `logo.png`, `favicon-*.png`, `apple-touch-icon.png`, `icone-192.png` | favicon, atalho no celular, documentos |
 | Compartilhamento | `public/marca/compartilhar.jpg` (1200×630) | prévia de link (WhatsApp, redes) |
 
-- Marinho da identidade: `#011c96` (fundo do banner e do login do produto). Azul de ação: `#0131CD`. Verde-limão: `#B9FC01`.
-- Slogan: **Disciplina · Estratégia · Resultado**.
-- As versões com fundo transparente foram geradas a partir das artes originais; a "azul" é para fundo claro (o verde-limão fica escurecido para continuar legível).
+A assinatura é desenhada em SVG + texto (Montserrat/Inter), sem imagem: herda a cor do lugar (branca no ferro e no vermelho, ferro no mármore).

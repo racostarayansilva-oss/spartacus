@@ -34,9 +34,10 @@ export const PRODUTO = 'Spartacus';
 export const MARCA_PADRAO: Required<Pick<Marca, 'nome' | 'subtitulo' | 'corPrimaria' | 'corDestaque'>> = {
   nome: PRODUTO,
   subtitulo: 'Software jurídico',
-  corPrimaria: '#0131CD',
-  corDestaque: '#B9FC01',
+  corPrimaria: '#A80F17', // Vermelho Espartano
+  corDestaque: '#C6A064', // Bronze
 };
+export const SLOGAN = 'Spartacus: onde processos são batalhas e a vitória é lei.';
 
 // ---------- cores ----------
 
@@ -83,22 +84,17 @@ export function legivelSobre(cor: string, fundo: string, minimo = 4.5): string {
   return alvo;
 }
 
-const FUNDO_ESCURO = '#000000';
-const SUPERFICIE_ESCURA = '#1d1d1f';
+const FUNDO_ESCURO = '#0d0909';
+const SUPERFICIE_ESCURA = '#171111';
 
-/** Variáveis CSS da marca para os dois temas. */
+/** Variáveis CSS da marca para os dois temas. A barra lateral é sempre ferro (styles.css); o item ativo usa --acao-clara. */
 export function tokensDaMarca(m: Marca): { claro: Record<string, string>; escuro: Record<string, string>; comum: Record<string, string> } {
   const norm = (c: string) => paraHex(rgb(c));
   const p = norm(corValida(m.corPrimaria) ? m.corPrimaria : MARCA_PADRAO.corPrimaria);
   const d = norm(corValida(m.corDestaque) ? m.corDestaque : MARCA_PADRAO.corDestaque);
-  const lateral = luminancia(p) > 0.25 ? misturar(p, '#000000', 0.72) : misturar(p, '#000000', 0.55);
   const comum: Record<string, string> = {
     '--destaque': d,
     '--sobre-destaque': sobre(d),
-    '--lateral': lateral,
-    '--lateral-2': misturar(lateral, '#ffffff', 0.1),
-    '--lateral-borda': misturar(lateral, '#ffffff', 0.16),
-    '--lateral-ativo': legivelSobre(d, lateral, 4.5),
   };
   const pClaro = legivelSobre(p, '#ffffff', 4.5);
   const claro = {
@@ -167,7 +163,7 @@ function aplicarNoDocumento(m: Marca) {
   tag.textContent = cssDaMarca(m);
   document.title = m.nome && m.nome !== PRODUTO ? `${nomeExibido(m)} · ${PRODUTO}` : PRODUTO;
   document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((icone) => {
-    icone.href = m.logo || (icone.sizes.contains('16x16') ? '/favicon-16.png' : '/favicon-32.png');
+    icone.href = m.logo || (icone.type === 'image/svg+xml' ? '/logo.svg' : icone.sizes.contains('16x16') ? '/favicon-16.png' : '/favicon-32.png');
   });
 }
 

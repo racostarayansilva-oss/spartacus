@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { contraste, corValida, Marca, MARCA_PADRAO, nomeExibido, tokensDaMarca, useMarca } from '../marca';
 import { salvarMarca } from '../nuvem';
 import { alterar, usuarioAtual, useBanco } from '../store';
+import { Capacete } from './icones';
 
 /** Reduz a imagem para no máximo 256 px (PNG) para caber no banco sem pesar no carregamento. */
 export function lerLogo(arquivo: File): Promise<string> {
@@ -55,14 +56,15 @@ export function PreviaMarca({ marca }: { marca: Marca }) {
   return (
     <div className="previa-marca">
       <div className="previa-lateral">
-        <span className="previa-logo">{marca.logo ? <img src={marca.logo} alt="" /> : <img src="/logo.png" alt="" />}<b>{nomeExibido(marca)}</b></span>
-        <span className="previa-item ativo" style={{ color: primaria, background: t.claro['--primario-suave'], fontWeight: 600 }}>Área de trabalho</span>
+        <span className="previa-logo">{marca.logo ? <img src={marca.logo} alt="" /> : <Capacete tamanho={26} />}<b>{nomeExibido(marca)}</b></span>
+        <span className="previa-item ativo" style={{ color: t.comum['--sobre-acao-clara'], background: t.comum['--acao-clara'], fontWeight: 600 }}>Painel</span>
         <span className="previa-item">Processos</span>
         <span className="previa-item">Publicações</span>
       </div>
       <div className="previa-corpo">
-        <button type="button" className="btn" style={{ background: primaria, color: t.claro['--sobre-primario'], borderColor: primaria }}>Novo processo</button>
-        <span className="previa-faixa">Bom dia. <em style={{ color: t.comum['--destaque'] }}>3</em> itens hoje</span>
+        <button type="button" className="btn primario" style={{ background: primaria, color: t.claro['--sobre-primario'], borderColor: primaria }}>+ Novo processo</button>
+        <span className="previa-faixa">Vitórias <em style={{ color: primaria }}>47</em></span>
+        <span aria-hidden="true" style={{ display: 'block', width: 56, height: 3, background: t.comum['--destaque'] }} />
         <a style={{ color: t.claro['--link'] }}>Link de exemplo</a>
         {ajustada && <p className="mudo" style={{ margin: 0, fontSize: 12 }}>A cor principal foi escurecida para manter o texto legível (contraste {contraste(marca.corPrimaria!, '#ffffff').toFixed(1)}:1 era baixo).</p>}
       </div>

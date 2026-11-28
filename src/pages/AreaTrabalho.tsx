@@ -2,7 +2,9 @@
 // que chegaram, os clientes recentes e todas as ferramentas do escritório em cartões.
 // A ordem das ferramentas e a visão "Minha/Equipe" são de cada pessoa e ficam salvas neste navegador.
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { faseAtual, ROTULO_TIPO as ROTULO_TIPO_PROCESSO } from '../lib/etapas';
+import { partesDoAssunto } from '../lib/processos';
 import { Banco, useBanco, usuarioAtual } from '../store';
 import { diasEntre, formatar, formatarComSemana, hoje } from '../lib/datas';
 import { Icone } from '../components/icones';
@@ -41,6 +43,9 @@ const OUTRAS: Ferramenta[] = [
   { id: 'ditado', rota: '/ditado', titulo: 'Ditado', descricao: 'Fale e ele transcreve; depois pode resumir', icone: 'speak' },
   { id: 'crm', rota: '/crm', titulo: 'CRM', descricao: 'Atendimento e contatos', icone: 'crm' },
 ];
+
+/** Resultados que contam como vitória no painel (sentença ou decisão favorável, inclusive parcial). */
+const VITORIA = ['procedente', 'favoravel', 'parcial'];
 
 const chave = (uid: string) => `spartacus:ordem-ferramentas:${uid}`;
 const CHAVE_VISAO = 'spartacus:visao-dia';
@@ -134,6 +139,7 @@ function GrupoDia({ titulo, itens, h, nomes, tom, mostrarQuem }: { titulo: strin
 
 export default function AreaTrabalho() {
   const b = useBanco();
+  const navegar = useNavigate();
   const { escritorio, marca } = useMarca();
   const eu = usuarioAtual(b);
   const uid = eu?.id ?? 'anonimo';
@@ -160,43 +166,75 @@ export default function AreaTrabalho() {
   const nomes = useMemo(() => new Map(b.usuarios.map((u) => [u.id, u.nome])), [b.usuarios]);
   const publicacoes = b.intimacoes.filter((i) => i.status === 'nova').sort((x, y) => y.disponibilizacao.localeCompare(x.disponibilizacao));
   const recentes = [...b.clientes].sort((x, y) => (y.criadoEm || '').localeCompare(x.criadoEm || '')).slice(0, 5);
-  const audiencias7 = b.audiencias.filter((a) => a.data >= h && diasEntre(h, a.data) <= 7).length;
   const prazosVencidos = b.compromissos.filter((c) => c.status === 'pendente' && c.data <= h).length;
-  const minhas = b.tarefas.filter((t) => t.coluna !== 'concluido' && (t.responsavelId === uid || t.participantes?.includes(uid))).length;
-  const emails = b.emails.filter((e) => !e.lido).length;
   const totalDia = dia.atrasados.length + dia.hoje.length + dia.proximos.length;
   const impl = escritorio?.situacao === 'implantacao' && eu?.papel === 'advogado' ? progresso(escritorio.implantacao as any) : null;
 
-  const indicadores: [string, string, number, string, boolean][] = [
-    ['/controladoria', 'Publicações novas', publicacoes.length, 'controladoria', publicacoes.length > 0],
-    ['/agenda', 'Prazos para hoje ou vencidos', prazosVencidos, 'relogio', prazosVencidos > 0],
-    ['/tarefas', 'Minhas atividades abertas', minhas, 'tarefas', false],
-    ['/agenda', 'Audiências em 7 dias', audiencias7, 'martelo', false],
-    ['/emails', 'E-mails não lidos', emails, 'email', false],
+  const vitoriasPorProcesso = useMemo(() => new Set(b.registros.filter((r) => r.processoId && VITORIA.includes(r.resultado as string)).map((r) => r.processoId!)), [b.registros]);
+  const rpvsAbertas = b.processos.filter((p) => p.rpv && p.rpv.situacao !== 'paga').length;
+  const nomeCliente = useMemo(() => new Map(b.clientes.map((c) => [c.id, c.nome])), [b.clientes]);
+  const ultimaData = (p: (typeof b.processos)[number]) => p.etapas.reduce((m, e) => (e.data > m ? e.data : m), p.atualizadoDataJud || '');
+  const frentes = useMemo(() => [...b.processos].sort((x, y) => ultimaData(y).localeCompare(ultimaData(x))).slice(0, 6), [b.processos]);
+
+  // [rota, rótulo, número, classe]
+  const indicadores: [string, string, number, string][] = [
+    ['/processos', 'Processos ativos', b.processos.length, ''],
+    ['/painel', 'Vitórias', vitoriasPorProcesso.size, 'vitoria'],
+    ['/agenda', 'Prazos hoje', prazosVencidos, prazosVencidos > 0 ? 'alerta' : ''],
+    ['/controladoria', 'Publicações novas', publicacoes.length, ''],
+    ['/processos', 'RPVs e precatórios', rpvsAbertas, ''],
   ];
+  const atencao = dia.atrasados.length + dia.hoje.length;
 
   return (
     <div className="area-trabalho">
-      <section className="at-hero" aria-labelledby="titulo-saudacao">
-        <div className="at-hero-texto">
-          <p className="at-hero-data">{formatarComSemana(h)}</p>
-          <h1 id="titulo-saudacao">{saudacao()}{eu ? `, ${primeiroNome(eu.nome)}` : ''}.</h1>
-          <p className="at-hero-lead">
-            <span>{dia.atrasados.length + dia.hoje.length
-              ? <><em className="num">{dia.atrasados.length + dia.hoje.length}</em> {dia.atrasados.length + dia.hoje.length === 1 ? 'item pede' : 'itens pedem'} atenção hoje{dia.atrasados.length ? `, ${dia.atrasados.length} em atraso` : ''}.</>
-              : 'Nada pendente para hoje.'}</span>
-            <span className="at-hero-escritorio">{(escritorio ? marca.nome : b.config.nomeEscritorio) || marca.nome}</span>
+      <header className="at-cabecalho">
+        <div>
+          <h1 id="titulo-saudacao">Campo de batalha</h1>
+          <p className="subtitulo">
+            <span>{formatarComSemana(h)}</span>·
+            <span>{saudacao()}{eu ? `, ${primeiroNome(eu.nome)}` : ''}</span>·
+            <span>{atencao
+              ? <><em className="num">{atencao}</em> {atencao === 1 ? 'item pede' : 'itens pedem'} atenção hoje{dia.atrasados.length ? `, ${dia.atrasados.length} em atraso` : ''}</>
+              : 'nada pendente para hoje'}</span>
           </p>
         </div>
-        <div className="at-indicadores">
-          {indicadores.filter(([rota]) => rotaLiberada(rota, desligados)).map(([rota, rotulo, n, icone, alerta]) => (
-            <Link key={rotulo} to={rota} className={`at-indicador ${alerta ? 'alerta' : ''}`}>
-              <span className="valor num">{n}</span>
-              <span className="rotulo"><Icone nome={icone} tamanho={14} />{rotulo}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+        {rotaLiberada('/processos', desligados) && <Link to="/processos?novo=1" className="btn primario">+ Novo processo</Link>}
+      </header>
+
+      <div className="at-indicadores" aria-label={`Visão geral de ${(escritorio ? marca.nome : b.config.nomeEscritorio) || marca.nome}`}>
+        {indicadores.filter(([rota]) => rotaLiberada(rota, desligados)).map(([rota, rotulo, n, classe]) => (
+          <Link key={rotulo} to={rota} className={`at-indicador ${classe}`}>
+            <span className="rotulo">{rotulo}</span>
+            <span className="valor num">{n}</span>
+          </Link>
+        ))}
+      </div>
+
+      {rotaLiberada('/processos', desligados) && (
+        <section className="cartao at-frentes" aria-labelledby="titulo-frentes">
+          <div className="at-secao-cab"><h2 id="titulo-frentes">Frentes de batalha</h2><Link to="/processos" className="btn pequeno fantasma">Ver todos ›</Link></div>
+          {!frentes.length ? <p className="vazio" style={{ margin: 0 }}>Nenhum processo cadastrado ainda.</p> : (
+            <div className="tabela-wrap">
+              <table>
+                <tbody>
+                  {frentes.map((p) => {
+                    const venceu = vitoriasPorProcesso.has(p.id);
+                    return (
+                      <tr key={p.id} className="clicavel" onClick={() => navegar(`/processos/${p.id}`)}>
+                        <td><Link to={`/processos/${p.id}`} style={{ color: 'inherit' }}>{nomeCliente.get(p.clienteId) || p.numero}</Link></td>
+                        <td>{partesDoAssunto(p.assunto).classe || p.assunto || ROTULO_TIPO_PROCESSO[p.tipo]}</td>
+                        <td className="fase">{faseAtual(p.etapas)}</td>
+                        <td><span className={`situacao-frente${venceu ? ' vitoria' : ''}`}>{venceu ? 'Vitória' : 'Em curso'}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {impl && !impl.concluida && (
         <Link to={impl.proximo?.rota || '/config'} className="at-implantacao">

@@ -18,7 +18,7 @@ Para quem faz a implantação na equipe Spartacus. O mesmo roteiro aparece na **
 ## Antes de começar (pedir ao escritório)
 
 - Logo em PNG ou SVG, de preferência quadrado e com fundo transparente.
-- Cores da marca (código, ex.: `#0131CD`), se tiverem.
+- Cores da marca (código, ex.: `#A80F17`), se tiverem.
 - Nome completo do escritório e um nome curto para a barra lateral.
 - Números de OAB com UF de todos os advogados (as intimações do DJEN são buscadas por eles).
 - E-mails e papéis da equipe.

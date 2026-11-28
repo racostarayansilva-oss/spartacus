@@ -9,7 +9,7 @@ export function marcaDagua(): string {
 }
 const corDoTimbre = () => {
   const c = marcaAtual().marca.corPrimaria;
-  return corValida(c) ? c : '#0131CD';
+  return corValida(c) ? c : '#A80F17';
 };
 
 const escapar = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -58,10 +58,10 @@ export function estiloImpressao(): string {
     .legenda-assinatura { text-align: center; font-weight: bold; margin-top: 2px; font-size: 11pt; }
     .testemunhas { display: flex; justify-content: space-around; gap: 24px; margin-top: 40px; }
     .testemunhas .linha-assinatura { margin-top: 0; }
-    .rodape { margin-top: 24px; border-top: 2px solid #bfa14a; padding-top: 6px; }
+    .rodape { margin-top: 24px; border-top: 2px solid #c6a064; padding-top: 6px; }
     .quebra-pagina { page-break-after: always; break-after: page; }
     @media screen {
-      body { background: #e6e7ea; padding: 32px; }
+      body { background: #f6f2ec; padding: 32px; }
       .folha { position: relative; background: #fff; max-width: 210mm; margin: 0 auto; padding: 2cm 1.8cm; min-height: 297mm; box-shadow: 0 2px 20px rgba(0,0,0,.15); }
       .folha .marca-dagua { position: absolute; }
       .quebra-pagina { border-top: 1px dashed #bbb; margin: 24px 0; }

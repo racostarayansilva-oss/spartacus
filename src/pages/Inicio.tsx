@@ -2,8 +2,8 @@
 // Minimalista: uma mensagem, uma ação (Entrar) e uma prévia viva do produto — o prazo é calculado de verdade.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { nomeExibido, PRODUTO, useMarca } from '../marca';
-import { Icone, LogoSpartacus } from '../components/icones';
+import { nomeExibido, PRODUTO, SLOGAN, useMarca } from '../marca';
+import { Capacete, Icone, LogoSpartacus } from '../components/icones';
 import { formatarComSemana, hoje } from '../lib/datas';
 import { prazoJudicial } from '../lib/prazos';
 import '../inicio.css';
@@ -52,9 +52,9 @@ function Previa() {
         </div>
         <div className="pub-mini-quadro">
           {[
-            { t: 'Hoje', cor: 'var(--pub-cinza)', itens: [['Réplica à contestação', 'Hoje 17:00', ['#f97316', '#ef4444']], ['Cumprir exigência do INSS', 'Ontem', ['#5b9cff']]] },
-            { t: 'Próximos dias', cor: '#5b9cff', itens: [['Rol de testemunhas', 'Amanhã', ['#8b5cf6']]] },
-            { t: 'Fazendo', cor: '#fcd535', itens: [['Petição inicial — BPC', 'Em 3 dias', []]] },
+            { t: 'Hoje', cor: 'var(--pub-cinza)', itens: [['Réplica à contestação', 'Hoje 17:00', ['#a80f17', '#c6a064']], ['Cumprir exigência do INSS', 'Ontem', ['#120d0d']]] },
+            { t: 'Próximos dias', cor: '#c6a064', itens: [['Rol de testemunhas', 'Amanhã', ['#c6a064']]] },
+            { t: 'Fazendo', cor: '#a80f17', itens: [['Petição inicial — BPC', 'Em 3 dias', []]] },
           ].map((c) => (
             <div key={c.t} className="pub-mini-col">
               <div className="pub-mini-cab"><span style={{ borderColor: c.cor }} />{c.t}</div>
@@ -92,10 +92,10 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
         <Link to="/" className="pub-marca" aria-label={`${nome} — início`}>
           {escritorio ? (
             <>
-              <img src={marca.logo || '/logo.png'} alt="" width={30} height={30} style={{ objectFit: 'contain' }} />
+              {marca.logo ? <img src={marca.logo} alt="" width={30} height={30} /> : <Capacete tamanho={30} />}
               <span>{nome}</span>
             </>
-          ) : <LogoSpartacus cor="azul" largura={150} />}
+          ) : <LogoSpartacus tamanho={17} subtitulo={false} />}
         </Link>
         <nav className="pub-nav" aria-label="Seções">
           <a href="#fluxo">Como funciona</a>
@@ -106,8 +106,10 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
 
       <main>
         {!escritorio && (
-          <section className="pub-banner" aria-label="Spartacus · software jurídico">
-            <img src="/marca/banner.jpg" width={1672} height={941} alt="Spartacus, software jurídico: disciplina, estratégia, resultado." />
+          <section className="pub-abertura" aria-label="Spartacus · software jurídico">
+            <LogoSpartacus forma="empilhada" tamanho={64} />
+            <span className="pub-filete" aria-hidden="true" />
+            <p>{SLOGAN}</p>
           </section>
         )}
         <section className="pub-hero">
@@ -148,7 +150,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
           </div>
         </section>
 
-        <section id="modulos" className="pub-secao pub-pergaminho">
+        <section id="modulos" className="pub-secao pub-branca">
           <div className="pub-dentro">
           <div className="pub-secao-cab">
             <p className="pub-sobretitulo">Módulos</p>
@@ -166,15 +168,15 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
           </div>
         </section>
 
-        <section className="pub-final">
-          <h2>Pronto para começar o dia?</h2>
+        <section className={`pub-final${escritorio ? ' escritorio' : ''}`}>
+          <h2>{escritorio ? 'Pronto para começar o dia?' : 'Pronto para a batalha?'}</h2>
           <Link to={destinoEntrar} className="pub-btn pub-btn-primario">{rotulo} <span aria-hidden="true">→</span></Link>
           <p>Ainda sem acesso? Peça ao administrador do escritório.</p>
         </section>
       </main>
 
       <footer className="pub-rodape">
-        {!escritorio && <img src="/marca/wordmark-azul.png" width={140} height={23} alt="Spartacus" className="pub-rodape-marca" />}
+        {!escritorio && <LogoSpartacus tamanho={15} />}
         <p>© {ano} {escritorio ? [marca.nome, marca.rodape].filter(Boolean).join(' · ') : PRODUTO}{escritorio ? ` · feito com ${PRODUTO}` : ''}</p>
       </footer>
     </div>

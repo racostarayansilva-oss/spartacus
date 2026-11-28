@@ -85,19 +85,39 @@ export function Icone({ nome, tamanho }: { nome: keyof typeof caminhos | string;
   );
 }
 
-/** Assinatura horizontal do Spartacus (capacete + nome). "auto" troca a versão azul/branca conforme o tema. */
-export function LogoSpartacus({ cor = 'auto', largura = 200, className = '' }: { cor?: 'auto' | 'azul' | 'branco'; largura?: number; className?: string }) {
-  const alt = 'Spartacus · software jurídico';
-  const h = Math.round((largura * 367) / 1519);
-  if (cor !== 'auto') return <img src={`/marca/horizontal-${cor}.png`} width={largura} height={h} alt={alt} className={className} />;
+/** Desenho do capacete (mesma geometria de public/logo.svg e dos ícones gerados). */
+export const CAPACETE_CRISTA = 'M2 52A48 48 0 0 1 98 52H88A38 38 0 0 0 12 52Z';
+export const CAPACETE_ELMO = 'M17 54A33 33 0 0 1 83 54V118L62 108V78L72 72V66L54 74V114H46V74L28 66V72L38 78V108L17 118Z';
+
+/** Capacete do Spartacus. Usa a cor do texto (currentColor). */
+export function Capacete({ tamanho = 32, className = '' }: { tamanho?: number; className?: string }) {
   return (
-    <span className={`logo-spartacus ${className}`}>
-      <img src="/marca/horizontal-azul.png" width={largura} height={h} alt={alt} className="so-claro" />
-      <img src="/marca/horizontal-branco.png" width={largura} height={h} alt="" aria-hidden="true" className="so-escuro" />
+    <svg viewBox="0 0 100 120" width={(tamanho * 100) / 120} height={tamanho} aria-hidden="true" className={`capacete ${className}`} fill="currentColor">
+      <path d={CAPACETE_CRISTA} />
+      <path d={CAPACETE_ELMO} />
+    </svg>
+  );
+}
+
+/**
+ * Assinatura do Spartacus: capacete + SPARTACUS (Montserrat) + SOFTWARE JURÍDICO (Inter espaçada).
+ * Usa a cor do texto do lugar onde está; `tamanho` é a altura das letras do nome, em px.
+ * `forma`: horizontal (capacete ao lado), nome (só o nome) ou empilhada (capacete em cima, como na abertura).
+ */
+export function LogoSpartacus({ tamanho = 22, forma = 'horizontal', subtitulo = true, className = '' }: {
+  tamanho?: number; forma?: 'horizontal' | 'nome' | 'empilhada'; subtitulo?: boolean; className?: string;
+}) {
+  return (
+    <span className={`logo-spartacus logo-${forma} ${className}`} style={{ fontSize: tamanho }} role="img" aria-label="Spartacus · software jurídico">
+      {forma !== 'nome' && <Capacete tamanho={forma === 'empilhada' ? tamanho * 2.3 : tamanho * (subtitulo ? 1.55 : 1.25)} />}
+      <span className="logo-texto" aria-hidden="true">
+        <b>SPARTACUS</b>
+        {subtitulo && <small>SOFTWARE JURÍDICO</small>}
+      </span>
     </span>
   );
 }
 
 export function Logo({ tamanho = 34 }: { tamanho?: number }) {
-  return <img src="/logo.png" width={tamanho} height={tamanho} alt="" style={{ borderRadius: 8 }} />;
+  return <img src="/logo.png" width={tamanho} height={tamanho} alt="" />;
 }

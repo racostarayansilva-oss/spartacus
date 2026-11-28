@@ -59,19 +59,19 @@ describe('endereço do escritório', () => {
 });
 
 describe('cores da marca', () => {
-  it('Spartacus: azul legível no claro, clareado no escuro, destaque verde-limão com texto escuro', () => {
-    const t = tokensDaMarca({ corPrimaria: '#0131CD', corDestaque: '#B9FC01' });
-    expect(t.claro['--primario']).toBe('#0131cd');
+  it('Spartacus: vermelho espartano legível no claro, clareado no escuro, bronze com texto escuro', () => {
+    const t = tokensDaMarca({ corPrimaria: '#A80F17', corDestaque: '#C6A064' });
+    expect(t.claro['--primario']).toBe('#a80f17');
     expect(t.claro['--sobre-primario']).toBe('#ffffff');
-    expect(contraste(t.escuro['--primario'], '#1d1d1f')).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(t.escuro['--primario'], '#171111')).toBeGreaterThanOrEqual(4.5);
     expect(t.comum['--sobre-destaque']).toBe('#0b0e11');
-    expect(contraste(t.comum['--lateral-ativo'], t.comum['--lateral'])).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(t.comum['--sobre-acao-clara'], t.comum['--acao-clara'])).toBeGreaterThanOrEqual(4.5);
   });
   it('cor clara demais é escurecida para texto em fundo branco', () => {
     const c = legivelSobre('#FFE066', '#ffffff');
     expect(contraste(c, '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
   it('cor inválida usa a padrão', () => {
-    expect(tokensDaMarca({ corPrimaria: 'azul' }).claro['--primario']).toBe('#0131cd');
+    expect(tokensDaMarca({ corPrimaria: 'azul' }).claro['--primario']).toBe('#a80f17');
   });
 });

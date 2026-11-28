@@ -2,7 +2,7 @@
 
 Software jurídico **SaaS e white label** para escritórios de advocacia. Cada escritório tem o próprio endereço (`escritorio.spartacus.adv.br` ou domínio próprio), logo e cores, e os dados ficam isolados no banco. Feito a partir do RA Connect, sem nenhum dado de cliente dele.
 
-Cores do produto: azul `#0131CD`, branco `#FFFFFF` e verde-limão `#B9FC01`.
+*Spartacus: onde processos são batalhas e a vitória é lei.* Cores do produto: Vermelho Espartano `#A80F17`, Ferro `#120D0D`, Mármore `#F6F2EC` e Bronze `#C6A064`; Montserrat + Inter. Detalhes em [docs/DESIGN.md](docs/DESIGN.md).
 
 - Colocar a plataforma no ar (Vercel agora; VPS depois): [docs/PASSO-A-PASSO.md](docs/PASSO-A-PASSO.md)
 - Implantar um escritório (até 3h): [docs/IMPLANTACAO.md](docs/IMPLANTACAO.md)

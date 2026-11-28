@@ -3,28 +3,39 @@ import { FormEvent, KeyboardEvent, ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Campo } from '../components/ui';
 import { criarConta, definirNovaSenha, enviarRecuperacao, entrar, sair } from '../nuvem';
-import { nomeExibido, PRODUTO, useMarca } from '../marca';
-import { LogoSpartacus } from '../components/icones';
+import { nomeExibido, PRODUTO, SLOGAN, useMarca } from '../marca';
+import { Capacete, LogoSpartacus } from '../components/icones';
 import '../inicio.css';
 
+/** Tela dividida: painel na cor da marca (capacete e chamada) à esquerda, formulário sobre mármore à direita. */
 function Moldura({ titulo, subtitulo, voltar, children }: { titulo: string; subtitulo?: string; voltar?: boolean; children: ReactNode }) {
   const { marca, escritorio } = useMarca();
   return (
-    <div className={`acesso${escritorio ? '' : ' acesso-produto'}`}>
-      <div className="acesso-coluna">
-        {!escritorio && <LogoSpartacus cor="branco" largura={260} className="acesso-assinatura" />}
-        {voltar && <Link to="/" className="acesso-voltar">← Voltar ao início</Link>}
-        <div className="acesso-cartao">
-          <div className="acesso-marca">
-            {escritorio && <img src={marca.logo || '/logo.png'} alt={nomeExibido(marca)} />}
-            {escritorio && <span className="acesso-escritorio">{marca.nome}</span>}
+    <div className="acesso">
+      <aside className="acesso-painel">
+        {escritorio && marca.logo ? <img src={marca.logo} alt="" className="acesso-painel-logo" /> : <Capacete tamanho={84} />}
+        <p className="acesso-chamada">
+          {escritorio ? marca.nome : <>Forjado para a guerra.<br />Feito para vencer.</>}
+        </p>
+        <span className="acesso-filete" aria-hidden="true" />
+      </aside>
+      <main className="acesso-lado">
+        <div className="acesso-coluna">
+          {voltar && <Link to="/" className="acesso-voltar">← Voltar ao início</Link>}
+          {escritorio ? (
+            <div className="acesso-nome-escritorio">
+              <b>{nomeExibido(marca)}</b>
+              <small>{marca.subtitulo || 'Software jurídico'}</small>
+            </div>
+          ) : <LogoSpartacus forma="nome" tamanho={34} className="acesso-assinatura" />}
+          <div className="acesso-titulo">
             <h1>{titulo}</h1>
             {subtitulo && <p>{subtitulo}</p>}
           </div>
           {children}
+          <p className="acesso-rodape">{escritorio ? `Acesso restrito à equipe · ${PRODUTO}` : SLOGAN}</p>
         </div>
-        <p className="acesso-rodape">{escritorio ? `${marca.nome} · acesso restrito à equipe · ${PRODUTO}` : 'Disciplina · Estratégia · Resultado'}</p>
-      </div>
+      </main>
     </div>
   );
 }
@@ -75,7 +86,7 @@ export function Login() {
   };
 
   const esqueci = async () => {
-    if (!email.trim()) return setMsg({ tipo: 'erro', texto: 'Digite seu e-mail acima e clique de novo em “Esqueci a senha”.' });
+    if (!email.trim()) return setMsg({ tipo: 'erro', texto: 'Digite seu e-mail acima e clique de novo em “Esqueci minha senha”.' });
     try {
       await enviarRecuperacao(email.trim());
       setMsg({ tipo: 'aviso', texto: `Enviamos para ${email.trim()} um link para criar uma nova senha. Confira também a caixa de spam.` });
@@ -85,16 +96,18 @@ export function Login() {
   };
 
   return (
-    <Moldura titulo={primeiro ? 'Primeiro acesso' : 'Entrar'} subtitulo={primeiro ? 'Use o e-mail que o escritório liberou para você e crie sua senha.' : 'Use o e-mail e a senha cadastrados pelo escritório.'} voltar>
+    <Moldura titulo={primeiro ? 'Primeiro acesso' : 'Acesse sua conta'} subtitulo={primeiro ? 'Use o e-mail que o escritório liberou para você e crie sua senha.' : undefined} voltar>
       <form onSubmit={enviar}>
         <Campo rotulo="E-mail"><input type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></Campo>
         <CampoSenha valor={senha} aoMudar={setSenha} novo={primeiro} />
         {msg && <div className={msg.tipo} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</div>}
         <button className="pub-btn pub-btn-primario" type="submit" disabled={enviando}>{enviando ? (primeiro ? 'Criando…' : 'Entrando…') : (primeiro ? 'Criar senha e entrar' : 'Entrar')}</button>
-        {!primeiro && <button className="acesso-link" type="button" onClick={esqueci}>Esqueci a senha</button>}
-        <button className="acesso-link" type="button" onClick={() => { setPrimeiro(!primeiro); setMsg(null); }}>
-          {primeiro ? 'Já tenho senha' : 'Primeiro acesso? Criar senha'}
-        </button>
+        <div className="acesso-links">
+          {!primeiro && <button className="acesso-link" type="button" onClick={esqueci}>Esqueci minha senha</button>}
+          <button className="acesso-link" type="button" onClick={() => { setPrimeiro(!primeiro); setMsg(null); }}>
+            {primeiro ? 'Já tenho senha' : 'Primeiro acesso? Criar senha'}
+          </button>
+        </div>
       </form>
     </Moldura>
   );
