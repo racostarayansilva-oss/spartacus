@@ -118,6 +118,26 @@ await db.exec('reset role');
 ok(recusou && (await como(A, `select * from emails_recebidos`)).rows.length === 1, 'plano Recruta não recebe e-mails dos clientes');
 await como(PLAT, `update escritorios set plano = 'gladiador' where id = $1`, [e1]);
 
+// E-mails pelo domínio da plataforma: o escritório vem do fim do endereço
+await como(A, `insert into clientes (id, dados) values ('cli-m', '{"id":"cli-m","nome":"Maria","emailGerado":"maria.souza.k3f9.silva@clientes.spartacus.adv.br"}')`);
+const idPlat = (await db.query(`select receber_email_plataforma('Maria.Souza.K3F9.Silva@clientes.spartacus.adv.br', 'gov.br', 'Código', '123', '', '[]', now()) id`)).rows[0].id;
+const recebido = (await como(A, `select dados->>'clienteId' c from emails_recebidos where id = $1`, [idPlat])).rows[0];
+ok(recebido?.c === 'cli-m', 'domínio da plataforma: e-mail cai no escritório e no cliente certos');
+ok((await como(B, `select id from emails_recebidos where id = $1`, [idPlat])).rows.length === 0, 'domínio da plataforma: outro escritório não vê');
+erro = null;
+try { await db.query(`select receber_email_plataforma('x.k3f9.naoexiste@clientes.spartacus.adv.br', '', '', '', '', '[]', now())`); } catch (e) { erro = e.message; }
+ok(/Destinatário desconhecido/.test(erro || ''), 'domínio da plataforma: escritório inexistente é recusado');
+erro = null;
+try { await db.query(`select receber_email_plataforma('x.k3f9.souza@clientes.spartacus.adv.br', '', '', '', '', '[]', now())`); } catch (e) { erro = e.message; }
+ok(/plano/.test(erro || ''), 'domínio da plataforma: escritório no Recruta é recusado');
+let chamou = true;
+try { await como(A, `select receber_email_plataforma('a.b.silva@x', '', '', '', '', '[]', now())`); } catch { chamou = false; }
+let anonChamou = true;
+await db.exec(`set role anon`);
+try { await db.query(`select receber_email_plataforma('a.b.silva@x', '', '', '', '', '[]', now())`); } catch { anonChamou = false; }
+await db.exec('reset role');
+ok(!chamou && !anonChamou, 'só o servidor (chave secreta) grava pelo domínio da plataforma');
+
 // Financeiro completo: só a partir do General (e1 está no Gladiador)
 erro = null;
 try { await como(A, `insert into contratos_honorarios (id, dados) values ('ct1', '{}')`); } catch (e) { erro = e.message; }

@@ -396,19 +396,16 @@ end $$;
 revoke execute on function public.gerar_chave_email() from public, anon;
 grant execute on function public.gerar_chave_email() to authenticated;
 
-create or replace function public.receber_email(
-  p_chave text, p_para text, p_de text, p_assunto text, p_texto text, p_html text, p_anexos jsonb, p_recebido_em timestamptz
+-- Grava o e-mail no escritório (comum aos dois caminhos abaixo): confere situação, plano e módulo,
+-- liga ao cliente dono do endereço e guarda em emails_recebidos. Interna: ninguém chama direto.
+create or replace function public.gravar_email_recebido(
+  eid uuid, p_para text, p_de text, p_assunto text, p_texto text, p_html text, p_anexos jsonb, p_recebido_em timestamptz
 ) returns text
 language plpgsql security definer set search_path = public as $$
 declare
-  eid uuid;
   cid text;
   novo text := replace(gen_random_uuid()::text, '-', '');
 begin
-  select escritorio_id into eid from email_entrada_chave where chave = p_chave;
-  if p_chave is null or eid is null then
-    raise exception 'Chave inválida' using errcode = '28000';
-  end if;
   -- E-mails dos clientes: plano Gladiador ou acima, escritório ativo e módulo ligado.
   if not exists (select 1 from escritorios where id = eid and situacao in ('implantacao', 'ativo')
                  and ordem_plano(plano) >= ordem_plano('gladiador') and not ('/emails' = any (modulos_desligados))) then
@@ -423,8 +420,46 @@ begin
   ), null);
   return novo;
 end $$;
+revoke execute on function public.gravar_email_recebido(uuid, text, text, text, text, text, jsonb, timestamptz) from public, anon, authenticated;
+
+-- Domínio próprio do escritório: o Worker dele manda a chave do escritório.
+create or replace function public.receber_email(
+  p_chave text, p_para text, p_de text, p_assunto text, p_texto text, p_html text, p_anexos jsonb, p_recebido_em timestamptz
+) returns text
+language plpgsql security definer set search_path = public as $$
+declare eid uuid;
+begin
+  select escritorio_id into eid from email_entrada_chave where chave = p_chave;
+  if p_chave is null or eid is null then
+    raise exception 'Chave inválida' using errcode = '28000';
+  end if;
+  return gravar_email_recebido(eid, p_para, p_de, p_assunto, p_texto, p_html, p_anexos, p_recebido_em);
+end $$;
 revoke execute on function public.receber_email(text, text, text, text, text, text, jsonb, timestamptz) from public;
 grant execute on function public.receber_email(text, text, text, text, text, text, jsonb, timestamptz) to anon, authenticated;
+
+-- Domínio da plataforma (um Worker para todos): o escritório vem do fim do endereço,
+-- maria.souza.k3f9.silva@clientes.spartacus.adv.br → escritório "silva". Só o servidor chama (chave secreta).
+create or replace function public.receber_email_plataforma(
+  p_para text, p_de text, p_assunto text, p_texto text, p_html text, p_anexos jsonb, p_recebido_em timestamptz
+) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_slug text := substring(split_part(lower(trim(p_para)), '@', 1) from '\.([a-z0-9]([a-z0-9-]*[a-z0-9])?)$');
+  eid uuid;
+begin
+  select id into eid from escritorios where slug = v_slug;
+  if v_slug is null or eid is null then
+    raise exception 'Destinatário desconhecido' using errcode = 'P0002';
+  end if;
+  return gravar_email_recebido(eid, p_para, p_de, p_assunto, p_texto, p_html, p_anexos, p_recebido_em);
+end $$;
+revoke execute on function public.receber_email_plataforma(text, text, text, text, text, jsonb, timestamptz) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.receber_email_plataforma(text, text, text, text, text, jsonb, timestamptz) to service_role;
+  end if;
+end $$;
 
 -- 5. Auditoria das consultas por CPF (LGPD) ---------------------------------------------
 create table if not exists public.logs_cpf (

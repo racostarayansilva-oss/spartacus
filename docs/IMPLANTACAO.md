@@ -65,7 +65,7 @@ Configurações → **Dados nos documentos**: qualificação do advogado (entra 
 ## 8. WhatsApp e e-mails (15 min)
 
 - WhatsApp: crie a instância do escritório na Evolution API e preencha instância e destino na ficha do escritório (o resumo diário de intimações vai para esse número/grupo).
-- E-mails dos clientes: em Configurações, domínio dos e-mails e a chave do Cloudflare (passo a passo na própria tela).
+- E-mails dos clientes (plano Gladiador ou acima): com o domínio da plataforma ligado, não há nada a fazer; os endereços já saem no dossiê de cada cliente. Só se o escritório quiser domínio próprio: Configurações → E-mails dos clientes → "Usar o domínio do próprio escritório".
 
 ## 9. Treinamento e entrega (15 min)
 

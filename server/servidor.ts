@@ -41,7 +41,11 @@ function configJs(): string {
     console.error('SUPABASE_ANON_KEY contém a chave SECRETA do Supabase. Ela não foi publicada. Use a publishable (sb_publishable_…) ou a anon.');
     chave = '';
   }
-  const cfg = { supabaseUrl: env('SUPABASE_URL') || env('VITE_SUPABASE_URL'), supabaseAnonKey: chave };
+  const cfg = {
+    supabaseUrl: env('SUPABASE_URL') || env('VITE_SUPABASE_URL'), supabaseAnonKey: chave,
+    dominioPlataforma: env('DOMINIO_PLATAFORMA') || env('VITE_DOMINIO_PLATAFORMA'),
+    dominioEmails: env('DOMINIO_EMAILS') || env('VITE_DOMINIO_EMAILS'),
+  };
   return `window.SPARTACUS_CONFIG = ${JSON.stringify(cfg)};\n`;
 }
 

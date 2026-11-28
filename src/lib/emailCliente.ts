@@ -1,6 +1,6 @@
 // E-mail gerado para o cliente: o escritório cadastra esse endereço no gov.br / Meu INSS
 // e os códigos e avisos chegam dentro do app, em "E-mails dos clientes".
-import { normalizar } from './importacao';
+import { normalizar } from './importacao.js';
 
 const PREPOSICOES = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
 
@@ -24,13 +24,40 @@ export function sufixoAleatorio(): string {
   return Array.from(n, (x) => letras[x % letras.length]).join('');
 }
 
-/** Gera um endereço que ainda não está em uso por outro cliente. */
-export function gerarEmailCliente(nome: string, dominio: string, emUso: Set<string>, sorteio = sufixoAleatorio): string {
+/**
+ * Gera um endereço que ainda não está em uso por outro cliente.
+ * No domínio da plataforma (compartilhado por todos os escritórios) o endereço termina com o endereço do
+ * escritório (slug): maria.souza.k3f9.silva@clientes.spartacus.adv.br. Assim o e-mail chega ao escritório certo
+ * e dois escritórios nunca geram o mesmo endereço.
+ */
+export function gerarEmailCliente(nome: string, dominio: string, emUso: Set<string>, sorteio = sufixoAleatorio, slugEscritorio?: string): string {
   for (let i = 0; i < 20; i++) {
-    const e = `${parteLocal(nome, sorteio())}@${dominio}`;
+    const local = parteLocal(nome, sorteio()) + (slugEscritorio ? `.${slugEscritorio}` : '');
+    const e = `${local}@${dominio}`;
     if (!emUso.has(e)) return e;
   }
   throw new Error('Não foi possível gerar um endereço livre. Tente de novo.');
+}
+
+export interface DominioEmails { dominio: string; slug?: string; daPlataforma: boolean }
+
+/**
+ * Onde ficam os e-mails dos clientes deste escritório: no domínio próprio, se ele configurou um,
+ * senão no domínio da plataforma (sem configurar nada). null = ainda não há onde gerar.
+ */
+export function dominioDosEmails(dominioProprio: string | undefined, dominioPlataforma: string, slugEscritorio: string | undefined): DominioEmails | null {
+  if (dominioProprio) return { dominio: dominioProprio, daPlataforma: false };
+  if (dominioPlataforma && slugEscritorio) return { dominio: dominioPlataforma, slug: slugEscritorio, daPlataforma: true };
+  return null;
+}
+
+/** Endereço do escritório (slug) dentro de um e-mail do domínio da plataforma. */
+export function slugDoEmail(para: string, dominioPlataforma: string): string | null {
+  const e = para.trim().toLowerCase();
+  const dom = dominioPlataforma.trim().toLowerCase();
+  if (!dom || !e.endsWith(`@${dom}`)) return null;
+  const m = e.slice(0, -dom.length - 1).match(/\.([a-z0-9]([a-z0-9-]*[a-z0-9])?)$/);
+  return m ? m[1] : null;
 }
 
 /** Código do Email Worker do Cloudflare, já com o endereço do app e a chave. */

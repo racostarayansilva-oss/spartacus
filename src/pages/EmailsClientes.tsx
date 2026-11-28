@@ -4,7 +4,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { alterar, Banco, EmailRecebido, MODO_NUVEM, nomeCliente, useBanco, usuarioAtual } from '../store';
 import { semTabela } from '../nuvem';
 import { normalizar } from '../lib/importacao';
-import { htmlSeguro } from '../lib/emailCliente';
+import { dominioDosEmails, htmlSeguro } from '../lib/emailCliente';
+import { DOMINIO_EMAILS } from '../config';
+import { useMarca } from '../marca';
 import { tamanhoLegivel } from '../lib/pdf';
 import { Icone } from '../components/icones';
 import { Modal, Paginacao, Segmentos, Topo, Vazio } from '../components/ui';
@@ -50,6 +52,7 @@ export function LeitorEmail({ email: e, b, aoFechar }: { email: EmailRecebido; b
 export default function EmailsClientes() {
   const b = useBanco();
   const eu = usuarioAtual(b);
+  const { escritorio } = useMarca();
   const [params, setParams] = useSearchParams();
   const clienteFiltro = params.get('cliente') || '';
   const [filtro, setFiltro] = useState<'todos' | 'naolidos'>('todos');
@@ -85,7 +88,7 @@ export default function EmailsClientes() {
       {MODO_NUVEM && semTabela('emails_recebidos') && (
         <div className="erro" style={{ marginBottom: 12 }}>A tabela de e-mails ainda não existe no banco. Peça ao administrador para rodar o supabase/schema.sql de novo no Supabase.</div>
       )}
-      {!b.config.dominioEmails && (
+      {!dominioDosEmails(b.config.dominioEmails, DOMINIO_EMAILS, escritorio?.slug) && (
         <div className="cartao aviso-config">
           <b>Falta configurar o domínio dos e-mails.</b>
           <span className="mudo">{eu?.papel === 'advogado' ? <>Defina em <Link to="/config">Configurações → E-mails dos clientes</Link>.</> : 'Peça ao administrador para configurar em Configurações.'}</span>

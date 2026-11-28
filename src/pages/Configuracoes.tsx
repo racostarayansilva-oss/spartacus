@@ -168,6 +168,9 @@ function EquipeNuvem() {
 import { formatar } from '../lib/datas';
 import { gerarChaveEmails } from '../nuvem';
 import { codigoWorker, limparDominio } from '../lib/emailCliente';
+import { DOMINIO_EMAILS } from '../config';
+import { useMarca } from '../marca';
+import { SoPlano, TagPlano } from '../components/ui';
 
 /** Administrador: domínio dos e-mails gerados e o passo a passo do Cloudflare para recebê-los. */
 function EmailsClientesConfig() {
@@ -177,11 +180,16 @@ function EmailsClientesConfig() {
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
   const limpo = limparDominio(dominio);
-  const mudou = limpo !== (b.config.dominioEmails ?? '');
+  const mudou = limpo !== (b.config.dominioEmails ?? '') || (!dominio.trim() && !!b.config.dominioEmails);
   const comEmail = b.clientes.filter((c) => c.emailGerado).length;
 
   const salvarDominio = () => {
     setErro('');
+    if (!dominio.trim() && DOMINIO_EMAILS) {
+      // Campo vazio: volta ao domínio da plataforma
+      alterar((db) => { db.config.dominioEmails = undefined; });
+      return;
+    }
     if (!limpo) return setErro('Domínio inválido. Exemplo: clientes.seuescritorio.adv.br');
     if (comEmail && b.config.dominioEmails && !confirm(`${comEmail} cliente(s) já têm e-mail em @${b.config.dominioEmails}. Eles continuam com o endereço antigo; só os novos usarão @${limpo}. Continuar?`)) return;
     alterar((db) => { db.config.dominioEmails = limpo; });
@@ -199,12 +207,10 @@ function EmailsClientesConfig() {
     try { await navigator.clipboard.writeText(codigo); setCopiado(true); setTimeout(() => setCopiado(false), 1500); } catch { setErro('Não foi possível copiar. Selecione o código e copie com Ctrl+C.'); }
   };
 
-  return (
-    <div className="cartao grade" style={{ gap: 12, alignContent: 'start' }}>
-      <h3>E-mails dos clientes</h3>
-      <p className="mudo" style={{ margin: 0 }}>
-        Cada cliente pode ganhar um e-mail (ex.: maria.souza.k3f9@{limpo || 'clientes.seuescritorio.adv.br'}) para o cadastro no gov.br e no Meu INSS. As mensagens chegam em E-mails dos clientes.
-      </p>
+  const { escritorio } = useMarca();
+  const daPlataforma = !!(DOMINIO_EMAILS && escritorio?.slug);
+  const proprio = (
+    <>
       <div className="linha-campos" style={{ alignItems: 'end' }}>
         <Campo rotulo="Domínio dos e-mails"><input value={dominio} onChange={(e) => setDominio(e.target.value)} placeholder="clientes.seuescritorio.adv.br" className="mono" /></Campo>
         <button className="btn" onClick={salvarDominio} disabled={!mudou}>Salvar domínio</button>
@@ -232,6 +238,35 @@ function EmailsClientesConfig() {
       ) : (
         <p className="mudo" style={{ margin: 0 }}>No modo de testes os endereços são gerados, mas a recepção só funciona com o banco na nuvem (Supabase).</p>
       )}
+    </>
+  );
+
+  return (
+    <div className="cartao grade" style={{ gap: 12, alignContent: 'start' }}>
+      <h3>E-mails dos clientes <TagPlano recurso="emails" /></h3>
+      <SoPlano recurso="emails">
+        {daPlataforma ? (
+          <>
+            <p style={{ margin: 0 }}>
+              {b.config.dominioEmails
+                ? <>Os e-mails dos clientes usam o domínio próprio do escritório: <span className="mono">@{b.config.dominioEmails}</span>.</>
+                : <>Já está funcionando, sem configurar nada: cada cliente ganha um endereço como <span className="mono">maria.souza.k3f9.{escritorio!.slug}@{DOMINIO_EMAILS}</span> no dossiê, e o que chegar aparece em E-mails dos clientes.</>}
+            </p>
+            <details className="passo-a-passo">
+              <summary>Usar o domínio do próprio escritório (opcional)</summary>
+              <p className="mudo" style={{ margin: '8px 0' }}>Só para quem quer endereços com o domínio do escritório. Exige o domínio no Cloudflare. Clientes que já têm e-mail continuam com o endereço antigo. Para voltar ao domínio da plataforma, salve o campo vazio.</p>
+              {proprio}
+            </details>
+          </>
+        ) : (
+          <>
+            <p className="mudo" style={{ margin: 0 }}>
+              Cada cliente pode ganhar um e-mail (ex.: maria.souza.k3f9@{limpo || 'clientes.seuescritorio.adv.br'}) para o cadastro no gov.br e no Meu INSS. As mensagens chegam em E-mails dos clientes.
+            </p>
+            {proprio}
+          </>
+        )}
+      </SoPlano>
     </div>
   );
 }

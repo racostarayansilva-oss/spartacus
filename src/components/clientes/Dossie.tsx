@@ -9,7 +9,11 @@ import { imprimirDocumento } from '../../lib/modelosEstilo';
 import { Icone } from '../icones';
 import { Topo, Vazio } from '../ui';
 import FormCliente from './FormCliente';
-import { gerarEmailCliente } from '../../lib/emailCliente';
+import { dominioDosEmails, gerarEmailCliente } from '../../lib/emailCliente';
+import { DOMINIO_EMAILS } from '../../config';
+import { useMarca } from '../../marca';
+import { temRecurso } from '../../lib/planos';
+import { usePlano } from '../ui';
 import { dataHora, LeitorEmail, marcarLido } from '../../pages/EmailsClientes';
 
 /** Endereço de e-mail do escritório para este cliente e os últimos e-mails que chegaram nele. */
@@ -18,16 +22,19 @@ function EmailDoCliente({ c }: { c: Cliente }) {
   const eu = usuarioAtual(b);
   const [copiado, setCopiado] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
-  const dominio = b.config.dominioEmails;
+  const { escritorio } = useMarca();
+  const comPlano = temRecurso(usePlano(), 'emails');
+  const destino = dominioDosEmails(b.config.dominioEmails, DOMINIO_EMAILS, escritorio?.slug);
+  const dominio = comPlano ? destino?.dominio : undefined;
   const recebidos = b.emails.filter((e) => e.clienteId === c.id).sort((x, y) => y.recebidoEm.localeCompare(x.recebidoEm));
   const naoLidos = recebidos.filter((e) => !e.lido).length;
   const emailAberto = recebidos.find((e) => e.id === aberto);
 
   const gerar = () => {
-    if (!dominio) return;
+    if (!destino || !comPlano) return;
     try {
       const emUso = new Set(b.clientes.map((x) => x.emailGerado).filter(Boolean) as string[]);
-      const novo = gerarEmailCliente(c.nome, dominio, emUso);
+      const novo = gerarEmailCliente(c.nome, destino.dominio, emUso, undefined, destino.slug);
       alterar((db) => { const x = db.clientes.find((y) => y.id === c.id); if (x) x.emailGerado = novo; });
     } catch (e: any) { alert(e.message); }
   };
@@ -67,6 +74,8 @@ function EmailDoCliente({ c }: { c: Cliente }) {
           <p className="mudo" style={{ margin: 0 }}>Crie um e-mail para cadastrar o cliente no gov.br e no Meu INSS. Os códigos e avisos chegam aqui, sem depender do e-mail pessoal do cliente.</p>
           <button className="btn" onClick={gerar}><Icone nome="email" tamanho={15} />Gerar e-mail</button>
         </div>
+      ) : !comPlano ? (
+        <p className="mudo" style={{ margin: 0 }}>E-mails dos clientes fazem parte do plano Gladiador ou acima.</p>
       ) : (
         <p className="mudo" style={{ margin: 0 }}>
           Para gerar e-mails dos clientes, falta configurar o domínio.{' '}

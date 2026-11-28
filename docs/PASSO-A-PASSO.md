@@ -40,6 +40,24 @@ Tudo roda no servidor próprio (VPS), com o banco no Supabase. Depois disso, cad
 
 5. Anote em Project Settings → API: a URL, a chave pública (anon/publishable) e a chave secreta (sb_secret_…).
 
+## 1b. E-mails dos clientes no Cloudflare (uma vez, para todos os escritórios)
+
+Cada cliente ganha um endereço como `maria.souza.k3f9.silva@clientes.spartacus.adv.br` (o final, `silva`, é o endereço do escritório). Os códigos do gov.br e os avisos do Meu INSS chegam em **E-mails dos clientes**. Configura-se uma vez; escritório novo não precisa fazer nada.
+
+1. Escolha o domínio dos e-mails (ex.: `clientes.spartacus.adv.br`). O domínio principal precisa estar no Cloudflare.
+2. Cloudflare → **Email → Email Routing** → ative para esse domínio (o Cloudflare cria os registros MX).
+3. Gere um segredo longo (32+ caracteres), por exemplo no PowerShell: `-join ((48..57)+(97..122) | Get-Random -Count 40 | % {[char]$_})`.
+4. Cloudflare → **Workers & Pages → Create → Worker**, nome `spartacus-emails`; cole o código de [infra/cloudflare/worker-emails.js](../infra/cloudflare/worker-emails.js) e clique em **Deploy**.
+5. No Worker → **Settings → Variables and Secrets**: `SPARTACUS_URL` = `https://SEU_DOMINIO/api/email/entrada` (texto) e `SPARTACUS_CHAVE` = o segredo do passo 3 (**Secret**).
+6. Email Routing → **Routing rules → Catch-all address** → ação **Send to a Worker** → `spartacus-emails` → ative.
+7. No servidor (Vercel → Environment Variables, ou `spartacus.env` na VPS):
+   - `DOMINIO_EMAILS` = o domínio do passo 1 e `EMAIL_ENTRADA_CHAVE` = o segredo do passo 3;
+   - `SUPABASE_SECRET_KEY` (já usada para contas e CRM);
+   - na Vercel, também `VITE_DOMINIO_EMAILS` = o mesmo domínio (a tela usa para gerar os endereços). Faça um novo deploy.
+8. Teste: no dossiê de um cliente de um escritório Gladiador ou acima, **Gerar e-mail**, mande uma mensagem para o endereço e veja em E-mails dos clientes.
+
+Endereço de escritório que não existe é devolvido ao remetente. Escritório no Recruta, suspenso ou com o módulo desligado não recebe.
+
 ## 2. DNS do domínio da plataforma
 
 No domínio escolhido (ex.: `spartacus.adv.br`), aponte para o IP da VPS:
