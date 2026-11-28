@@ -32,6 +32,7 @@ import { SinoNotificacoes } from './components/Notificacoes';
 import { BuscaGlobal, NovoRapido } from './components/BarraTopo';
 import { MENU_MOVEL, menuVisivel, rotaLiberada, SECOES, Secao } from './menu';
 import { nomeExibido, useMarca } from './marca';
+import { rotasBloqueadas } from './lib/planos';
 
 export default function App() {
   const n = useNuvem();
@@ -78,7 +79,8 @@ function Aplicativo() {
 
   const eu = usuarioAtual(b);
   const administrador = eu?.papel === 'advogado';
-  const desligados = escritorio?.modulos_desligados || [];
+  // Módulos desligados pela plataforma + os que o plano do escritório não inclui
+  const desligados = rotasBloqueadas(escritorio);
   const menu = menuVisivel(desligados, administrador);
   const secoes = [...new Set(menu.map((m) => m[3]))] as Secao[];
   const liberada = rotaLiberada(pathname, desligados);

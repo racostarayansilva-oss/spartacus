@@ -2,6 +2,7 @@
 // Sem Supabase (modo local de testes), as rotas ficam abertas.
 
 import { ErroApi, env } from './http.js';
+import { EscritorioComPlano, Recurso, recursoLiberado } from '../src/lib/planos.js';
 
 export type Papel = 'pendente' | 'advogado' | 'equipe' | 'cliente' | 'bloqueado';
 
@@ -13,6 +14,8 @@ export interface Sessao {
   cpf?: string | null;
   /** Escritório da pessoa (multi-escritório) */
   escritorioId?: string | null;
+  /** Plano, situação e módulos do escritório, lidos do banco a cada login (cache de 60 s) */
+  escritorio?: EscritorioComPlano;
   token: string;
 }
 
@@ -73,6 +76,10 @@ export async function autenticar(cabecalho: string | undefined): Promise<Sessao 
   if (sessao.papel === 'pendente' || sessao.papel === 'bloqueado' || !sessao.escritorioId) {
     throw new ErroApi(403, 'Seu acesso ainda não foi liberado pelo administrador.');
   }
+  // As regras do banco só deixam ler o escritório quando ele está em implantação ou ativo.
+  const esc = (await supabaseRest(sessao, `escritorios?select=plano,situacao,modulos_desligados&id=eq.${sessao.escritorioId}`))?.[0];
+  if (!esc) throw new ErroApi(403, 'O acesso do escritório está suspenso. Fale com a equipe Spartacus.');
+  sessao.escritorio = esc;
   cache.set(token, { sessao, ate: Date.now() + 60_000 });
   if (cache.size > 500) cache.clear();
   return sessao;
@@ -85,4 +92,11 @@ export function exigirEquipe(s: Sessao | null) {
 /** Só a conta de administrador (papel "advogado"). Sem login configurado (modo de testes), libera. */
 export function exigirAdministrador(s: Sessao | null) {
   if (s && s.papel !== 'advogado') throw new ErroApi(403, 'Disponível só para a conta de administrador.');
+}
+
+/** O plano do escritório inclui o recurso e o módulo não foi desligado. Sem login (modo de testes), libera. */
+export function exigirRecurso(s: Sessao | null, recurso: Recurso) {
+  if (!s) return;
+  const r = recursoLiberado(s.escritorio || {}, recurso);
+  if (!r.ok) throw new ErroApi(403, r.motivo);
 }

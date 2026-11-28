@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { alterar, Lancamento, nomeCliente, novoId, useBanco } from '../store';
 import { honorariosSobreRpv, moeda } from '../lib/honorarios';
 import { formatar, hoje, somarDias } from '../lib/datas';
-import { Campo, Segmentos, SoDiamante, Stat, TagDiamante, Topo, Vazio } from '../components/ui';
+import { Campo, Segmentos, SoPlano, Stat, TagPlano, Topo, Vazio } from '../components/ui';
 import { RpvsProcessos } from '../components/RpvsProcessos';
 
 export default function Financeiro() {
@@ -83,10 +83,10 @@ export default function Financeiro() {
         </div>
 
         <div className="cartao">
-          <h3>Honorários sobre RPV <TagDiamante /></h3>
-          <SoDiamante b={b} recurso="Calculadora de honorários sobre RPV">
+          <h3>Honorários sobre RPV <TagPlano recurso="painelAvancado" /></h3>
+          <SoPlano recurso="painelAvancado">
             <CalculadoraRpv />
-          </SoDiamante>
+          </SoPlano>
         </div>
       </div>
 

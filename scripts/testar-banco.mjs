@@ -34,11 +34,11 @@ const como = async (uid, sql, params) => {
 };
 
 // Plataforma cria dois escritórios
-const e1 = (await como(PLAT, `select plataforma_criar_escritorio('silva', 'Silva Adv', '{}', 'essencial', 'Ana@Silva.com', 'Ana', '[{"numero":"1","uf":"SP"}]') id`)).rows[0].id;
-const e2 = (await como(PLAT, `select plataforma_criar_escritorio('souza', 'Souza Adv', '{}', 'essencial', 'beto@souza.com', 'Beto', '[]') id`)).rows[0].id;
+const e1 = (await como(PLAT, `select plataforma_criar_escritorio('silva', 'Silva Adv', '{}', 'gladiador', 'Ana@Silva.com', 'Ana', '[{"numero":"1","uf":"SP"}]') id`)).rows[0].id;
+const e2 = (await como(PLAT, `select plataforma_criar_escritorio('souza', 'Souza Adv', '{}', 'recruta', 'beto@souza.com', 'Beto', '[]') id`)).rows[0].id;
 ok(e1 && e2, 'plataforma cria escritórios');
 let erro = null;
-try { await como(A, `select plataforma_criar_escritorio('zzz', 'Z', '{}', 'essencial', '', '', '[]')`); } catch (e) { erro = e.message; }
+try { await como(A, `select plataforma_criar_escritorio('zzz', 'Z', '{}', 'recruta', '', '', '[]')`); } catch (e) { erro = e.message; }
 ok(/plataforma/.test(erro || ''), 'quem não é da plataforma não cria escritório');
 
 // Logins criados depois da autorização entram direto no escritório certo
@@ -105,6 +105,33 @@ try { await como(A, `select * from email_entrada_chave`); } catch { chaveLida = 
 ok(!chaveLida, 'ninguém lê a chave dos e-mails pelo app');
 ok((await como(A, `select * from emails_recebidos`)).rows.length === 1 && (await como(B, `select * from emails_recebidos`)).rows.length === 0, 'e-mail cai só no escritório da chave');
 
-// Resumo da plataforma
-ok((await como(PLAT, `select * from plataforma_resumo()`)).rows.length === 2, 'resumo da plataforma');
+// E-mails: só a partir do plano Gladiador
+await como(PLAT, `update escritorios set plano = 'recruta' where id = $1`, [e1]);
+await db.exec(`set role anon`);
+let recusou = false;
+try { await db.query(`select receber_email($1, 'x@y', 'de', 'assunto', 'texto', '', '[]', now())`, [chave]); } catch { recusou = true; }
+await db.exec('reset role');
+ok(recusou && (await como(A, `select * from emails_recebidos`)).rows.length === 1, 'plano Recruta não recebe e-mails dos clientes');
+await como(PLAT, `update escritorios set plano = 'gladiador' where id = $1`, [e1]);
+
+// Limite de usuários do plano (Recruta = 3: Beto + 2)
+await como(B, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'c1@souza.com', 'C1', 'equipe'), ($1, 'c2@souza.com', 'C2', 'equipe')`, [e2]);
+erro = null;
+try { await como(B, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'c3@souza.com', 'C3', 'equipe')`, [e2]); } catch (e) { erro = e.message; }
+ok(/permite até 3 usuários/.test(erro || ''), 'plano Recruta recusa o 4º usuário');
+await como(B, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'cli@souza.com', 'Cliente', 'cliente')`, [e2]);
+ok(true, 'cliente não conta no limite de usuários');
+await como(B, `update acessos_autorizados set nome = 'C1 novo' where escritorio_id = $1 and email = 'c1@souza.com'`, [e2]);
+ok(true, 'alterar quem já conta não ocupa vaga');
+await como(PLAT, `update escritorios set plano = 'imperador' where id = $1`, [e2]);
+await como(B, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'c3@souza.com', 'C3', 'equipe')`, [e2]);
+ok(true, 'plano Imperador não tem limite');
+erro = null;
+try { await como(PLAT, `update escritorios set plano = 'diamante' where id = $1`, [e2]); } catch (e) { erro = e.message; }
+ok(/check/i.test(erro || ''), 'só aceita os 4 planos');
+let listou = true;
+try { await como(A, `select * from usuarios_em_uso($1)`, [e2]); } catch { listou = false; }
+ok(!listou, 'ninguém lista os e-mails de outro escritório pelo limite');
+
+// Resumo da plataformaok((await como(PLAT, `select * from plataforma_resumo()`)).rows.length === 2, 'resumo da plataforma');
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

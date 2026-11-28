@@ -5,7 +5,7 @@ import { useBanco, usuarioAtual } from '../store';
 
 type Rotina = 'djen' | 'datajud';
 interface Execucao { situacao: 'rodando' | 'ok' | 'erro'; inicio: string; fim?: string; origem: string; erro?: string; resumo?: Record<string, any> }
-interface Estado { ligado: boolean; agenda: string; whatsapp: boolean; estado: Partial<Record<Rotina, Execucao>> }
+interface Estado { ligado: boolean; foraDoPlano?: string; agenda: string; whatsapp: boolean; estado: Partial<Record<Rotina, Execucao>> }
 
 const NOME: Record<Rotina, string> = { djen: 'Intimações (DJEN)', datajud: 'Andamentos (DataJud)' };
 const quando = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -55,7 +55,7 @@ export function MonitorAutomatico() {
         <div>
           <h3 style={{ marginBottom: 2 }}>Monitor automático</h3>
           <div className="mudo">
-            {estado.ligado ? `Roda sozinho: ${estado.agenda} (horário de Brasília).` : 'Desligado: falta configurar a chave do servidor.'}
+            {estado.ligado ? `Roda sozinho: ${estado.agenda} (horário de Brasília).` : estado.foraDoPlano || 'Desligado: falta configurar a chave do servidor.'}
             {estado.ligado && (estado.whatsapp ? ' Resumo também no WhatsApp da equipe.' : ' Avisos só no sino (WhatsApp não configurado).')}
           </div>
         </div>

@@ -32,7 +32,8 @@ create table if not exists public.escritorios (
   marca jsonb not null default '{}'::jsonb,
   -- domínios próprios do escritório (ex.: sistema.silvaadvocacia.com.br)
   dominios text[] not null default '{}',
-  plano text not null default 'essencial' check (plano in ('essencial', 'profissional', 'diamante')),
+  -- recruta, gladiador, general ou imperador (o que cada um libera: src/lib/planos.ts)
+  plano text not null default 'recruta',
   situacao text not null default 'implantacao' check (situacao in ('implantacao', 'ativo', 'suspenso', 'cancelado')),
   -- módulos desligados para este escritório (rotas do menu); vazio = tudo ligado
   modulos_desligados text[] not null default '{}',
@@ -44,6 +45,25 @@ create table if not exists public.escritorios (
 );
 create index if not exists escritorios_dominios on escritorios using gin (dominios);
 alter table escritorios enable row level security;
+
+-- Planos: Recruta, Gladiador, General e Imperador. Converte os nomes antigos e troca a regra do campo.
+alter table escritorios drop constraint if exists escritorios_plano_check;
+update escritorios set plano = case plano
+  when 'essencial' then 'recruta' when 'profissional' then 'gladiador' when 'diamante' then 'general' else plano end
+  where plano in ('essencial', 'profissional', 'diamante');
+alter table escritorios alter column plano set default 'recruta';
+alter table escritorios add constraint escritorios_plano_check check (plano in ('recruta', 'gladiador', 'general', 'imperador'));
+
+-- Ordem dos planos e o que dependem deles (mesmas regras de src/lib/planos.ts).
+create or replace function public.ordem_plano(p_plano text) returns int
+language sql immutable as $$
+  select case p_plano when 'recruta' then 1 when 'gladiador' then 2 when 'general' then 3 when 'imperador' then 4 else 0 end;
+$$;
+-- Logins de equipe e administradores por plano (null = sem limite).
+create or replace function public.limite_usuarios(p_plano text) returns int
+language sql immutable as $$
+  select case p_plano when 'recruta' then 3 when 'gladiador' then 10 when 'general' then 25 else null end;
+$$;
 
 -- Um domínio próprio pertence a um escritório só (e é guardado em minúsculas).
 create or replace function public.conferir_dominios() returns trigger
@@ -186,6 +206,56 @@ drop trigger if exists ao_autorizar on acessos_autorizados;
 create trigger ao_autorizar after insert or update on acessos_autorizados
   for each row execute function public.aplicar_acesso();
 
+-- Limite de usuários do plano: conta equipe e administradores (com login ou só liberados), sem repetir e-mail.
+create or replace function public.usuarios_em_uso(p_esc uuid) returns setof text
+language sql stable security definer set search_path = public as $$
+  select lower(email) from perfis where escritorio_id = p_esc and papel in ('advogado', 'equipe') and email is not null
+  union
+  select lower(email) from acessos_autorizados where escritorio_id = p_esc and papel in ('advogado', 'equipe');
+$$;
+
+create or replace function public.conferir_limite_usuarios(p_esc uuid, p_email text) returns void
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_plano text;
+  v_limite int;
+  v_em_uso int;
+begin
+  if p_esc is null then return; end if;
+  select plano into v_plano from escritorios where id = p_esc;
+  v_limite := limite_usuarios(v_plano);
+  if v_limite is null then return; end if;
+  -- Quem já conta (mudança de papel, novo convite do mesmo e-mail) não ocupa vaga nova.
+  if lower(p_email) in (select usuarios_em_uso(p_esc)) then return; end if;
+  select count(*) into v_em_uso from usuarios_em_uso(p_esc);
+  if v_em_uso >= v_limite then
+    raise exception 'O plano % permite até % usuários. Fale com a equipe Spartacus para mudar de plano.', initcap(v_plano), v_limite
+      using errcode = 'P0001';
+  end if;
+end $$;
+
+create or replace function public.limite_no_acesso() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.papel in ('advogado', 'equipe') then perform conferir_limite_usuarios(new.escritorio_id, new.email); end if;
+  return new;
+end $$;
+drop trigger if exists limite_usuarios_acesso on acessos_autorizados;
+create trigger limite_usuarios_acesso before insert or update on acessos_autorizados
+  for each row execute function public.limite_no_acesso();
+
+create or replace function public.limite_no_perfil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.papel in ('advogado', 'equipe') and (old.papel not in ('advogado', 'equipe') or old.escritorio_id is distinct from new.escritorio_id) then
+    perform conferir_limite_usuarios(new.escritorio_id, new.email);
+  end if;
+  return new;
+end $$;
+drop trigger if exists limite_usuarios_perfil on perfis;
+create trigger limite_usuarios_perfil before update on perfis
+  for each row execute function public.limite_no_perfil();
+
 alter table perfis enable row level security;
 drop policy if exists perfis_ler on perfis;
 create policy perfis_ler on perfis for select to authenticated
@@ -319,6 +389,11 @@ begin
   if p_chave is null or eid is null then
     raise exception 'Chave inválida' using errcode = '28000';
   end if;
+  -- E-mails dos clientes: plano Gladiador ou acima, escritório ativo e módulo ligado.
+  if not exists (select 1 from escritorios where id = eid and situacao in ('implantacao', 'ativo')
+                 and ordem_plano(plano) >= ordem_plano('gladiador') and not ('/emails' = any (modulos_desligados))) then
+    raise exception 'E-mails dos clientes não estão incluídos no plano do escritório' using errcode = '42501';
+  end if;
   select id into cid from clientes where escritorio_id = eid and lower(dados->>'emailGerado') = lower(trim(p_para)) limit 1;
   insert into emails_recebidos (escritorio_id, id, dados, atualizado_por) values (eid, novo, jsonb_build_object(
     'id', novo, 'clienteId', cid, 'para', lower(trim(p_para)), 'de', left(coalesce(p_de, ''), 300),
@@ -373,11 +448,11 @@ declare eid uuid;
 begin
   if not eh_plataforma() then raise exception 'Só a equipe da plataforma cria escritórios.'; end if;
   insert into escritorios (slug, nome, marca, plano, implantacao)
-  values (lower(trim(p_slug)), trim(p_nome), coalesce(p_marca, '{}'::jsonb), coalesce(p_plano, 'essencial'),
+  values (lower(trim(p_slug)), trim(p_nome), coalesce(p_marca, '{}'::jsonb), coalesce(p_plano, 'recruta'),
           jsonb_build_object('inicio', now(), 'cadastro', jsonb_build_object('feitoEm', now(), 'por', auth.uid())))
   returning id into eid;
   insert into config (escritorio_id, id, dados) values (eid, 'escritorio', jsonb_build_object(
-    'nomeEscritorio', trim(p_nome), 'plano', coalesce(p_plano, 'essencial'), 'oabs', coalesce(p_oabs, '[]'::jsonb),
+    'nomeEscritorio', trim(p_nome), 'oabs', coalesce(p_oabs, '[]'::jsonb),
     'feriadosExtras', '[]'::jsonb
   ));
   if coalesce(trim(p_admin_email), '') <> '' then
@@ -419,3 +494,6 @@ grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.eh_plataforma(), public.meu_escritorio(), public.eh_equipe(), public.eh_advogado() to authenticated;
 -- Tabela que nenhuma pessoa acessa pelo app (só as funções acima, com security definer).
 revoke all on table public.email_entrada_chave from anon, authenticated;
+-- Funções internas do limite de usuários: listam e-mails, então ninguém chama direto.
+revoke execute on function public.usuarios_em_uso(uuid) from public, anon, authenticated;
+revoke execute on function public.conferir_limite_usuarios(uuid, text) from public, anon, authenticated;

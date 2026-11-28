@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { alterar, Banco, ehDiamante, nomeCliente, nomeUsuario, Processo, SituacaoRpv, useBanco } from '../store';
+import { alterar, Banco, nomeCliente, nomeUsuario, Processo, SituacaoRpv, useBanco } from '../store';
 import { DataISO, diasEntre, formatar, hoje, somarDias } from '../lib/datas';
 import { moeda } from '../lib/honorarios';
-import { Segmentos, Stat, Topo, SoDiamante, TagDiamante, Vazio } from '../components/ui';
+import { Segmentos, Stat, Topo, SoPlano, TagPlano, Vazio } from '../components/ui';
 import { RegistrarMovimentacao, ROTULO_REGISTRO, ROTULO_CANAL } from '../components/RegistrarMovimentacao';
 
 type Periodo = 'hoje' | '7' | '30';
@@ -196,10 +196,10 @@ export default function Painel() {
           )}
         </div>
         <div className="cartao">
-          <h3>Carga da equipe <TagDiamante /></h3>
-          <SoDiamante b={b} recurso="Carga da equipe">
+          <h3>Carga da equipe <TagPlano recurso="painelAvancado" /></h3>
+          <SoPlano recurso="painelAvancado">
             <CargaEquipe b={b} />
-          </SoDiamante>
+          </SoPlano>
         </div>
       </div>
 
@@ -209,7 +209,6 @@ export default function Painel() {
 }
 
 function CargaEquipe({ b }: { b: Banco }) {
-  if (!ehDiamante(b)) return null;
   const linhas = b.usuarios
     .filter((u) => u.papel !== 'cliente')
     .map((u) => {

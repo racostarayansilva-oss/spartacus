@@ -176,6 +176,11 @@
 .previa-faixa em { font-family: var(--fonte-titulo); font-style: normal; font-weight: 800; }
 @media (max-width: 560px) { .previa-marca { flex-direction: column; } .previa-lateral { width: auto; } }
 
+/* ---------- Plano do escritório (Configurações) ---------- */
+.plano-escritorio { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-left: 3px solid var(--destaque); background: var(--superficie-2); }
+.plano-nome { font-family: var(--fonte-titulo); font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-forte); }
+.plano-escritorio ul { margin: 2px 0; padding-left: 18px; font-size: 14px; }
+
 /* ---------- Plataforma ---------- */
 .plataforma .cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
 .plat-grade { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }

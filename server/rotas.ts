@@ -1,7 +1,8 @@
 // Tabela de rotas da API. Usada pela função da Vercel (api/router.ts) e pelo servidor de desenvolvimento (vite.config.ts).
 
 import { ErroApi, Resposta, env, ok } from './http.js';
-import { autenticar, exigirAdministrador, exigirEquipe, Sessao, supabaseConfigurado, supabaseRest } from './auth.js';
+import { autenticar, exigirAdministrador, exigirEquipe, exigirRecurso, Sessao, supabaseConfigurado, supabaseRest } from './auth.js';
+import type { Recurso } from '../src/lib/planos.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
 import { deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
@@ -68,7 +69,8 @@ const rotaCpf: Handler = async (r, _p, sessao) => {
   }
 };
 
-const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'administrador'][] = [
+/** [método, caminho, função, quem pode, recurso do plano (opcional)] */
+const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'administrador', Recurso?][] = [
   ['GET', /^status$/, async () =>
     ok({
       login: { configurado: !!supabaseConfigurado() },
@@ -89,20 +91,20 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   // Chamada pelo Email Worker do Cloudflare; a chave é conferida no banco (função receber_email)
   ['POST', /^email\/entrada$/, async (r) => ok(await receberEmail(r.corpo)), 'aberta'],
   ['GET', /^processo\/(.+)$/, async (_r, [numero]) => ok(await processoPorNumero(decodeURIComponent(numero))), 'equipe'],
-  ['POST', /^cpf$/, rotaCpf, 'logado'],
+  ['POST', /^cpf$/, rotaCpf, 'logado', 'cpf'],
   ['POST', /^ia\/resumo-processo$/, async (r) => {
     if (deepseekConfigurado()) return ok(await deepseekResumir(r.corpo?.dados));
     if (geminiConfigurado()) return ok(await geminiResumir(r.corpo?.dados));
     throw new ErroApi(503, 'Nenhuma IA configurada. Cadastre DEEPSEEK_API_KEY ou GEMINI_API_KEY.');
-  }, 'equipe'],
+  }, 'equipe', 'ia'],
   ['POST', /^ia\/resumir-fala$/, async (r) => {
     if (!deepseekConfigurado()) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY na Vercel.');
     return ok(await resumirFala(r.corpo?.texto));
-  }, 'equipe'],
+  }, 'equipe', 'ditado'],
   ['POST', /^crm\/sessao$/, async (_r, _p, sessao) => {
     if (!sessao) throw new ErroApi(503, 'O CRM exige login do Spartacus (Supabase).');
     return ok(await sessaoCrm(sessao.email));
-  }, 'equipe'],
+  }, 'equipe', 'crm'],
   ['GET', /^publicacoes\/pagina$/, async (r) =>
     ok(await paginaComunicacoes(r.query.oab, r.query.uf, r.query.inicio, r.query.fim, Number(r.query.pagina) || 1)), 'equipe'],
   ['GET', /^publicacoes$/, async (r) => {
@@ -127,12 +129,13 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
 export async function atender(req: Requisicao): Promise<Resposta> {
   const caminho = req.caminho.replace(/^\/+|\/+$/g, '');
   try {
-    for (const [metodo, re, h, acesso] of rotas) {
+    for (const [metodo, re, h, acesso, recurso] of rotas) {
       const m = caminho.match(re);
       if (!m || metodo !== req.metodo.toUpperCase()) continue;
       const sessao = acesso === 'aberta' ? null : await autenticar(req.autorizacao);
       if (acesso === 'equipe') exigirEquipe(sessao);
       if (acesso === 'administrador') exigirAdministrador(sessao);
+      if (recurso) exigirRecurso(sessao, recurso);
       return await h(req, m.slice(1), sessao);
     }
     return { status: 404, body: { erro: `Rota não encontrada: ${req.metodo} /api/${caminho}` } };

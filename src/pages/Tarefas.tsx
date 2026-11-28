@@ -13,7 +13,7 @@ import { Icone } from '../components/icones';
 import { AbaTarefa, Avatares, CartaoTarefa, etiquetasDaTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
 import { ChipEtiqueta } from '../components/Etiquetas';
 import { ImportarLegis } from '../components/ImportarLegis';
-import { cortar, Paginacao, Segmentos, SoDiamante, Stat, TagDiamante, Topo, Vazio } from '../components/ui';
+import { cortar, Paginacao, Segmentos, SoPlano, Stat, TagPlano, Topo, Vazio } from '../components/ui';
 
 type Aba = 'geral' | 'lista' | 'quadro' | 'desempenho' | 'config';
 const ABAS: [Aba, string][] = [['geral', 'Visão Geral'], ['lista', 'Lista'], ['quadro', 'Quadro'], ['desempenho', 'Desempenho'], ['config', 'Configurações']];
@@ -302,10 +302,10 @@ function Desempenho({ b }: { b: Banco }) {
   return (
     <div className="cartao">
       <div className="cartao-cab">
-        <h3>Placar de produtividade <TagDiamante /></h3>
+        <h3>Placar de produtividade <TagPlano recurso="painelAvancado" /></h3>
         <Segmentos valor={periodo} aoMudar={setPeriodo} opcoes={[['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês']]} />
       </div>
-      <SoDiamante b={b} recurso="Placar de produtividade">
+      <SoPlano recurso="painelAvancado">
         <div className="tabela-wrap mt">
           <table>
             <thead><tr><th>#</th><th>Pessoa</th><th style={{ width: '28%' }}>Pontos</th><th style={{ textAlign: 'right' }}>Concluídas</th><th style={{ textAlign: 'right' }}>No prazo</th><th style={{ textAlign: 'right' }}>Em aberto</th><th style={{ textAlign: 'right' }}>Atrasadas</th><th style={{ textAlign: 'right' }}>Produção registrada</th></tr></thead>
@@ -326,7 +326,7 @@ function Desempenho({ b }: { b: Banco }) {
           </table>
         </div>
         <p className="mudo" style={{ margin: '10px 0 0', fontSize: 12 }}>Pontos e tarefas contam para o responsável principal. “No prazo” = concluídas até a data do prazo. “Produção registrada” vem do botão Registrar movimentação do Painel.</p>
-      </SoDiamante>
+      </SoPlano>
     </div>
   );
 }

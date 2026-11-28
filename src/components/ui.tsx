@@ -1,5 +1,7 @@
 import { ReactNode, useEffect } from 'react';
-import { Banco, ehDiamante } from '../store';
+import { MODO_NUVEM } from '../store';
+import { useMarca } from '../marca';
+import { nomeDoPlano, PlanoId, planoValido, Recurso, RECURSOS, temRecurso } from '../lib/planos';
 
 export function Topo({ titulo, subtitulo, children }: { titulo: string; subtitulo?: string; children?: ReactNode }) {
   return (
@@ -63,17 +65,26 @@ export function Segmentos<T extends string>({ valor, opcoes, aoMudar }: { valor:
   );
 }
 
-/** Recursos exclusivos do plano Diamante. */
-export function SoDiamante({ b, recurso, children }: { b: Banco; recurso: string; children: ReactNode }) {
-  if (ehDiamante(b)) return <>{children}</>;
+/** Plano do escritório (vem do banco). No modo de testes, sem escritório, mostra tudo (Imperador). */
+export function usePlano(): PlanoId {
+  const { escritorio } = useMarca();
+  if (escritorio) return planoValido(escritorio.plano);
+  return MODO_NUVEM ? 'recruta' : 'imperador';
+}
+
+/** Mostra o conteúdo só se o plano do escritório inclui o recurso. */
+export function SoPlano({ recurso, children }: { recurso: Recurso; children: ReactNode }) {
+  const plano = usePlano();
+  if (temRecurso(plano, recurso)) return <>{children}</>;
   return (
     <div className="cartao bloqueado">
-      <strong>{recurso}</strong> está disponível no plano <strong>Diamante</strong>.
+      Disponível a partir do plano <strong>{nomeDoPlano(RECURSOS[recurso].minimo)}</strong>. O plano do escritório é {nomeDoPlano(plano)}.
     </div>
   );
 }
 
-export const TagDiamante = () => <span className="diamante">Diamante</span>;
+/** Selo com o plano mínimo do recurso. */
+export const TagPlano = ({ recurso }: { recurso: Recurso }) => <span className="selo-plano">{nomeDoPlano(RECURSOS[recurso].minimo)}</span>;
 
 export function Vazio({ children }: { children: ReactNode }) {
   return <div className="vazio">{children}</div>;

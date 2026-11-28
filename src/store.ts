@@ -11,7 +11,6 @@ import { ETIQUETAS_TAREFA } from './lib/dadosIniciais.js';
 import { derivarNotificacoes, tarefasMudaramPessoas } from './lib/notificacoes.js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.js';
 
-export type Plano = 'essencial' | 'diamante';
 export type Papel = 'advogado' | 'equipe' | 'cliente';
 export type Canal = 'whatsapp' | 'trafego' | 'corretor' | 'indicacao' | 'presencial' | 'outro';
 
@@ -173,7 +172,7 @@ export interface RegistroImportacao {
 }
 
 export interface Config {
-  plano: Plano; usuarioAtualId: string; nomeEscritorio: string; oabs: { numero: string; uf: string }[];
+  usuarioAtualId: string; nomeEscritorio: string; oabs: { numero: string; uf: string }[];
   feriadosExtras: Feriado[]; tema: 'claro' | 'escuro' | 'sistema';
   importacoes?: RegistroImportacao[];
   etiquetas?: Etiqueta[];
@@ -340,7 +339,7 @@ function seed(): Banco {
   return {
     versao: 1,
     config: {
-      plano: 'diamante', usuarioAtualId: 'u-adm', nomeEscritorio: 'Duarte Advocacia (exemplo)',
+      usuarioAtualId: 'u-adm', nomeEscritorio: 'Duarte Advocacia (exemplo)',
       oabs: [{ numero: '123456', uf: 'SP' }], feriadosExtras: [], tema: 'claro',
       etiquetasTarefa: ETIQUETAS_TAREFA, dominioEmails: 'clientes.exemplo.adv.br',
       documentos: {
@@ -504,4 +503,3 @@ export const nomeUsuario = (b: Banco, id?: string | null) => b.usuarios.find((u)
 export const nomeCliente = (b: Banco, id?: string | null) => b.clientes.find((c) => c.id === id)?.nome ?? '—';
 export const nomeCorretor = (b: Banco, id?: string | null) => b.corretores.find((c) => c.id === id)?.nome ?? '—';
 export const usuarioAtual = (b: Banco) => b.usuarios.find((u) => u.id === b.config.usuarioAtualId) ?? b.usuarios[0];
-export const ehDiamante = (b: Banco) => b.config.plano === 'diamante';

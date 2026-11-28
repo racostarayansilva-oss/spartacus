@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DOMINIO_PLATAFORMA, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 import { definirEscritorio, EscritorioPublico, hostDoEscritorio, marcaAtual } from './marca';
+import type { PlanoId } from './lib/planos';
 import { Banco, bancoVazio, Config, MODO_NUVEM, obter, registrarSincronizador, substituir, Usuario } from './store';
 
 export const supabase: SupabaseClient | null = MODO_NUVEM
@@ -411,7 +412,7 @@ export async function tokenAtual(): Promise<string | null> {
 
 export interface EscritorioPlataforma extends EscritorioPublico {
   situacao: 'implantacao' | 'ativo' | 'suspenso' | 'cancelado';
-  plano: 'essencial' | 'profissional' | 'diamante';
+  plano: PlanoId;
   dominios: string[];
   modulos_desligados: string[];
   implantacao: Record<string, any>;

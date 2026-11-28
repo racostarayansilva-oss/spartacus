@@ -12,6 +12,7 @@ import { primeiroNome } from '../lib/notificacoes';
 import { ItemDia, montarMeuDia } from '../lib/meuDia';
 import { progresso } from '../lib/implantacao';
 import { rotaLiberada } from '../menu';
+import { rotasBloqueadas } from '../lib/planos';
 import { useMarca } from '../marca';
 
 type Selo = 'novo' | number | undefined;
@@ -143,7 +144,7 @@ export default function AreaTrabalho() {
   const eu = usuarioAtual(b);
   const uid = eu?.id ?? 'anonimo';
   const h = hoje();
-  const desligados = escritorio?.modulos_desligados || [];
+  const desligados = rotasBloqueadas(escritorio);
   const liberada = (f: Ferramenta) => rotaLiberada(f.rota, desligados) && (!f.admin || eu?.papel === 'advogado');
 
   const [ordem, setOrdem] = useState<string[]>(() => ler<string[]>(chave(uid), []));

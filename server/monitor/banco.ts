@@ -2,6 +2,7 @@
 // Ela ignora as regras de acesso (RLS): nunca vai para o navegador nem para o /config.js.
 // Por isso TODA leitura e gravação aqui filtra pelo escritório (escritorio_id).
 import { env } from '../http.js';
+import { temRecurso } from '../../src/lib/planos.js';
 
 const url = () => (env('SUPABASE_URL') || env('VITE_SUPABASE_URL')).replace(/\/$/, '');
 const chave = () => env('SUPABASE_SECRET_KEY');
@@ -28,17 +29,20 @@ function filtro(eid: string): string {
 }
 
 export interface EscritorioMonitor {
-  id: string; slug: string; nome: string; dominios: string[];
+  id: string; slug: string; nome: string; dominios: string[]; plano: string;
   whatsapp: { instancia?: string; destino?: string };
 }
 
-/** Escritórios que o monitor atende (em implantação ou ativos). */
+const CAMPOS = 'id,slug,nome,dominios,plano,whatsapp';
+
+/** Escritórios que o monitor atende: em implantação ou ativos e com o monitor no plano. */
 export async function escritoriosAtivos(): Promise<EscritorioMonitor[]> {
-  return (await rest('escritorios?select=id,slug,nome,dominios,whatsapp&situacao=in.(implantacao,ativo)&order=criado_em')) || [];
+  const todos: EscritorioMonitor[] = (await rest(`escritorios?select=${CAMPOS}&situacao=in.(implantacao,ativo)&order=criado_em`)) || [];
+  return todos.filter((e) => temRecurso(e.plano, 'monitor'));
 }
 
 export async function escritorio(eid: string): Promise<EscritorioMonitor | null> {
-  const l = await rest(`escritorios?select=id,slug,nome,dominios,whatsapp&id=eq.${eid}&situacao=in.(implantacao,ativo)`);
+  const l = await rest(`escritorios?select=${CAMPOS}&id=eq.${eid}&situacao=in.(implantacao,ativo)`);
   return l?.[0] || null;
 }
 

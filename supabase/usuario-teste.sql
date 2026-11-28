@@ -13,13 +13,13 @@ declare
   eid uuid;
 begin
   insert into escritorios (slug, nome, situacao, plano)
-  values ('teste', 'Escritório de Teste', 'ativo', 'diamante')
-  on conflict (slug) do update set situacao = 'ativo'
+  values ('teste', 'Escritório de Teste', 'ativo', 'imperador')
+  on conflict (slug) do update set situacao = 'ativo', plano = 'imperador'
   returning id into eid;
 
   insert into config (escritorio_id, id, dados)
   values (eid, 'escritorio', jsonb_build_object(
-    'nomeEscritorio', 'Escritório de Teste', 'plano', 'diamante', 'oabs', '[]'::jsonb, 'feriadosExtras', '[]'::jsonb))
+    'nomeEscritorio', 'Escritório de Teste', 'oabs', '[]'::jsonb, 'feriadosExtras', '[]'::jsonb))
   on conflict (escritorio_id, id) do nothing;
 
   insert into acessos_autorizados (escritorio_id, email, nome, papel)

@@ -3,10 +3,28 @@ import { alterar, Corretor, exportarJson, importarJson, MODO_NUVEM, novoId, Pape
 import { AcessoAutorizado, alterarPerfil, autorizarAcesso, listarAcessos, listarPerfis, Perfil, PapelPerfil, removerAcesso } from '../nuvem';
 import { DadosDocumentos, MarcaEscritorio } from '../components/MarcaEscritorio';
 import { cpfValido } from '../lib/cpf';
+import { dadosDoPlano, recursosDoPlano, RECURSOS } from '../lib/planos';
+import { usePlano } from '../components/ui';
 
 const ROTULO_PAPEL: Record<PapelPerfil, string> = {
   pendente: 'Aguardando liberação', advogado: 'Advogado (administrador)', equipe: 'Equipe', cliente: 'Cliente', bloqueado: 'Bloqueado',
 };
+
+/** Plano contratado: vem do cadastro do escritório no banco; só a equipe Spartacus muda. */
+function PlanoDoEscritorio() {
+  const plano = usePlano();
+  const dados = dadosDoPlano(plano);
+  const inclui = recursosDoPlano(plano);
+  return (
+    <div className="plano-escritorio">
+      <span className="mudo">Plano contratado</span>
+      <strong className="plano-nome">{dados.nome}</strong>
+      <span className="mudo">{dados.resumo} {dados.usuarios === null ? 'Usuários ilimitados.' : `Até ${dados.usuarios} usuários da equipe.`}</span>
+      {inclui.length > 0 && <ul>{inclui.map((r) => <li key={r}>{RECURSOS[r].nome}</li>)}</ul>}
+      <span className="mudo">Para mudar de plano, fale com a equipe Spartacus.</span>
+    </div>
+  );
+}
 
 /** Logins do Supabase: o advogado libera, muda o papel ou bloqueia. */
 function EquipeNuvem() {
@@ -202,10 +220,7 @@ export default function Configuracoes() {
             <span className="mudo">Tema</span>
             <Segmentos valor={b.config.tema} aoMudar={(v) => alterar((db) => { db.config.tema = v; })} opcoes={[['sistema', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']]} />
           </div>
-          <div className="flex">
-            <span className="mudo">Plano</span>
-            <Segmentos valor={b.config.plano} aoMudar={(v) => alterar((db) => { db.config.plano = v; })} opcoes={[['essencial', 'Essencial'], ['diamante', 'Diamante']]} />
-          </div>
+          <PlanoDoEscritorio />
           <div>
             <span className="mudo">OABs monitoradas no DJEN (inscrição suplementar com a letra, ex.: 30733A)</span>
             <ul className="lista">

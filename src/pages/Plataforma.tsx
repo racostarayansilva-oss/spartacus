@@ -10,13 +10,14 @@ import {
 } from '../lib/implantacao';
 import { Marca, MARCA_PADRAO, PRODUTO } from '../marca';
 import { MENU } from '../menu';
+import { PlanoId, planoValido, PLANOS as PLANOS_CATALOGO, rotasForaDoPlano } from '../lib/planos';
 import { atualizarEscritorio, criarEscritorio, EscritorioPlataforma, listarEscritorios, sair, useNuvem, UsoEscritorio } from '../nuvem';
 
 const ROTULO_SITUACAO: Record<EscritorioPlataforma['situacao'], string> = {
   implantacao: 'Em implantação', ativo: 'Ativo', suspenso: 'Suspenso', cancelado: 'Cancelado',
 };
 const COR_SITUACAO: Record<EscritorioPlataforma['situacao'], string> = { implantacao: 'ambar', ativo: 'verde', suspenso: 'vermelho', cancelado: '' };
-const PLANOS = { essencial: 'Essencial', profissional: 'Profissional', diamante: 'Diamante' } as const;
+const PLANOS = Object.fromEntries(PLANOS_CATALOGO.map((p) => [p.id, p.nome])) as Record<PlanoId, string>;
 
 const endereco = (e: Pick<EscritorioPlataforma, 'slug' | 'dominios'>) => enderecoEscritorio(e.slug, DOMINIO_PLATAFORMA, e.dominios, window.location.origin);
 
@@ -33,7 +34,7 @@ function NovoEscritorio({ aoCriar }: { aoCriar: (id: string) => void }) {
   const [nome, setNome] = useState('');
   const [slug, setSlug] = useState('');
   const [slugMexido, setSlugMexido] = useState(false);
-  const [plano, setPlano] = useState<keyof typeof PLANOS>('profissional');
+  const [plano, setPlano] = useState<PlanoId>('gladiador');
   const [oabs, setOabs] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminNome, setAdminNome] = useState('');
@@ -73,7 +74,7 @@ function NovoEscritorio({ aoCriar }: { aoCriar: (id: string) => void }) {
           </span>
         </label>
         <label className="campo">Plano
-          <select value={plano} onChange={(e) => setPlano(e.target.value as keyof typeof PLANOS)}>
+          <select value={plano} onChange={(e) => setPlano(e.target.value as PlanoId)}>
             {Object.entries(PLANOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
           </select>
         </label>
@@ -180,7 +181,7 @@ function FichaEscritorio({ e, uso, aoMudar }: { e: EscritorioPlataforma; uso?: U
             </select>
           </label>
           <label className="campo">Plano
-            <select value={e.plano} onChange={(x) => salvar({ plano: x.target.value as EscritorioPlataforma['plano'] })}>
+            <select value={planoValido(e.plano)} onChange={(x) => salvar({ plano: x.target.value as PlanoId })}>
               {Object.entries(PLANOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
             </select>
           </label>
@@ -203,10 +204,12 @@ function FichaEscritorio({ e, uso, aoMudar }: { e: EscritorioPlataforma; uso?: U
         <div className="plat-modulos">
           {MENU.filter(([to]) => to !== '/' && to !== '/config').map(([to, rotulo]) => {
             const ligado = !e.modulos_desligados.includes(to);
+            const foraDoPlano = rotasForaDoPlano(e.plano).includes(to);
             return (
-              <label key={to} className="caixa">
-                <input type="checkbox" checked={ligado} onChange={() => salvar({ modulos_desligados: ligado ? [...e.modulos_desligados, to] : e.modulos_desligados.filter((x) => x !== to) })} />
-                {rotulo}
+              <label key={to} className="caixa" title={foraDoPlano ? 'Não incluído no plano do escritório' : undefined}>
+                <input type="checkbox" checked={ligado && !foraDoPlano} disabled={foraDoPlano}
+                  onChange={() => salvar({ modulos_desligados: ligado ? [...e.modulos_desligados, to] : e.modulos_desligados.filter((x) => x !== to) })} />
+                {rotulo}{foraDoPlano && <span className="mudo"> (fora do plano)</span>}
               </label>
             );
           })}
@@ -287,7 +290,7 @@ export default function Plataforma({ sozinha = false }: { sozinha?: boolean }) {
                       <img src={e.marca?.logo || '/logo.png'} alt="" width={28} height={28} />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <b>{e.nome}</b>
-                        <small>{e.situacao === 'implantacao' ? `Implantação ${p.percentual}% · próximo: ${p.proximo?.titulo ?? '—'}` : `${ROTULO_SITUACAO[e.situacao]} · ${PLANOS[e.plano]} · ${uso.get(e.id)?.processos ?? 0} processos`}</small>
+                        <small>{e.situacao === 'implantacao' ? `Implantação ${p.percentual}% · próximo: ${p.proximo?.titulo ?? '—'}` : `${ROTULO_SITUACAO[e.situacao]} · ${PLANOS[planoValido(e.plano)]} · ${uso.get(e.id)?.processos ?? 0} processos`}</small>
                       </span>
                     </button>
                   </li>
