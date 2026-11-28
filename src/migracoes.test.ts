@@ -12,7 +12,7 @@ describe('nome da parte sem o despacho grudado', () => {
     expect(nomeProprio(limparNomeParte('Instituto Nacional do Seguro Social - INSS DESPACHO Considerando que o INSS'))).toBe('Instituto Nacional do Seguro Social - INSS');
   });
   it('lê o polo passivo do texto sem levar o despacho', () => {
-    expect(poloPeloTexto(`PROCESSO: 1 POLO ATIVO: JOCELI CRISTINA FURTADO DA SILVA REPRESENTANTES POLO ATIVO: ROMULO POLO PASSIVO: ${DESPACHO}`, 'PASSIVO'))
+    expect(poloPeloTexto(`PROCESSO: 1 POLO ATIVO: JOCELI CRISTINA FURTADO DA SILVA REPRESENTANTES POLO ATIVO: FULANO POLO PASSIVO: ${DESPACHO}`, 'PASSIVO'))
       .toBe('INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS');
   });
   it('não estraga nomes normais e limita tamanho', () => {

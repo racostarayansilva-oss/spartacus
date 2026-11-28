@@ -11,7 +11,7 @@ const processo = (x: Partial<Processo> = {}): Processo => ({
 const clientes: Cliente[] = [{ id: 'c1', nome: 'Maria do Socorro', cpf: '', telefone: '', origem: 'nao_informada', criadoEm: '2026-01-01' }];
 const comunicacao = (id: string, processoNumero: string, texto = 'Intimação da sentença. Prazo de 10 dias.') => ({
   id, disponibilizacao: '2026-11-17', tribunal: 'TRF1', processo: processoNumero, orgao: '8ª Vara', tipo: 'Intimação', classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL',
-  texto, partes: [{ nome: 'JOANA DA SILVA', polo: 'A' }, { nome: 'INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS', polo: 'P' }], advogados: [{ nome: 'ROMULO', oab: 'MA 14427' }],
+  texto, partes: [{ nome: 'JOANA DA SILVA', polo: 'A' }, { nome: 'INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS', polo: 'P' }], advogados: [{ nome: 'FULANO', oab: 'SP 123456' }],
 });
 
 describe('monitor: DJEN', () => {

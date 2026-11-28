@@ -164,7 +164,7 @@ export interface RegistroImportacao {
   usuarioId: string;
   usuarioNome: string;
   fonte: string; // ex.: "OAB (DJEN/CNJ)"
-  oabs: string[]; // ex.: ["OAB/MA 14427"]
+  oabs: string[]; // ex.: ["OAB/SP 123456"]
   periodo?: { inicio: DataISO; fim: DataISO };
   processosNovos: number;
   clientesNovos: number;

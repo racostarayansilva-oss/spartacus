@@ -16,7 +16,7 @@ export default async function handler(req: Req, res: ServerResponse) {
     caminho,
     query,
     corpo: req.body,
-    usuario: String(req.headers['x-ra-usuario'] || ''),
+    usuario: String(req.headers['x-spartacus-usuario'] || ''),
     autorizacao: String(req.headers['authorization'] || ''),
   });
   res.statusCode = r.status;

@@ -29,7 +29,7 @@ function criarReconhecedor(): Reconhecedor | null {
   return r;
 }
 
-export default function RaSpeak() {
+export default function Ditado() {
   const [suportado, setSuportado] = useState(true);
   const [gravando, setGravando] = useState(false);
   const [parcial, setParcial] = useState('');
@@ -102,13 +102,13 @@ export default function RaSpeak() {
           title={gravando ? 'Parar' : 'Falar'}
           style={{
             width: 72, height: 72, borderRadius: '50%', border: 0, cursor: 'pointer',
-            background: gravando ? 'var(--perigo, #e03a3a)' : 'var(--primario)',
-            color: 'var(--texto-no-primario, #111)',
-            boxShadow: gravando ? '0 0 0 6px rgba(224,58,58,0.25)' : 'none',
+            background: gravando ? 'var(--vermelho)' : 'var(--primario)',
+            color: 'var(--sobre-primario)',
+            boxShadow: gravando ? '0 0 0 6px var(--vermelho-suave)' : 'none',
             transition: 'box-shadow .2s',
           }}
         >
-          <Icone nome="whatsapp" tamanho={28} />
+          <Icone nome="speak" tamanho={28} />
         </button>
         <div>
           <div style={{ fontWeight: 600 }}>{gravando ? 'Ouvindo…' : 'Toque no microfone e comece a falar'}</div>

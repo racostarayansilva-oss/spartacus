@@ -55,7 +55,7 @@ export function MonitorAutomatico() {
         <div>
           <h3 style={{ marginBottom: 2 }}>Monitor automático</h3>
           <div className="mudo">
-            {estado.ligado ? `Roda sozinho: ${estado.agenda} (horário de Belém).` : 'Desligado: falta configurar a chave do servidor.'}
+            {estado.ligado ? `Roda sozinho: ${estado.agenda} (horário de Brasília).` : 'Desligado: falta configurar a chave do servidor.'}
             {estado.ligado && (estado.whatsapp ? ' Resumo também no WhatsApp da equipe.' : ' Avisos só no sino (WhatsApp não configurado).')}
           </div>
         </div>

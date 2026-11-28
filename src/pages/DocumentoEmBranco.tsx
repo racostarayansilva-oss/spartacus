@@ -4,7 +4,9 @@
 import { MouseEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
-import { useBanco } from '../store';
+import { obter, useBanco } from '../store';
+
+const escaparTexto = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 import { CABECALHO, preencher } from '../lib/modelos';
 import { imprimirDocumento, marcaDagua } from '../lib/modelosEstilo';
 import { useDadosDocumento } from '../dadosDocumento';
@@ -172,7 +174,7 @@ export default function DocumentoEmBranco({ aoVoltar }: { aoVoltar: () => void }
           <div className="grupo">
             {ferr('Cabeçalho do escritório', 'detalhe', () => inserir(preencher({ id: 'cab', nome: '', descricao: '', html: CABECALHO }, {}, dadosDoc) + VAZIO))}
             {ferr('Qualificação do cliente', 'clientes', () => setEscolherCliente(true))}
-            {ferr('Local e data de hoje', 'calendario', () => inserir(`<p class="local-data" style="text-align:right">São Luís (MA), ${hojeExtenso()}.</p>`))}
+            {ferr('Local e data de hoje', 'calendario', () => inserir(`<p class="local-data" style="text-align:right">${escaparTexto(obter().config.documentos?.foro || '[Cidade/UF]')}, ${hojeExtenso()}.</p>`))}
             {ferr('Linha de assinatura', 'assinatura', () => inserir('<div class="linha-assinatura">______________________________________________</div><div class="legenda-assinatura">NOME</div>' + VAZIO))}
             {ferr('Tabela', 'tabela', () => inserir(`<table class="tabela-doc"><tbody>${'<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(3)}</tbody></table>${VAZIO}`))}
             {ferr('Quebra de página', 'quebra-pagina', () => inserir(`<div class="quebra-pagina"></div>${VAZIO}`))}

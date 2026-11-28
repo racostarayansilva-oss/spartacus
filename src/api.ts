@@ -9,7 +9,7 @@ export async function api<T = any>(caminho: string, init: RequestInit = {}): Pro
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      'x-ra-usuario': encodeURIComponent(usuario?.nome || ''),
+      'x-spartacus-usuario': encodeURIComponent(usuario?.nome || ''),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers || {}),
     },

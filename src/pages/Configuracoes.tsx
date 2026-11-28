@@ -221,16 +221,16 @@ export default function Configuracoes() {
                 </li>
               ))}
             </ul>
-            <button className="btn pequeno" onClick={() => alterar((db) => { db.config.oabs.push({ numero: '', uf: 'MA' }); })}>+ OAB</button>
+            <button className="btn pequeno" onClick={() => alterar((db) => { db.config.oabs.push({ numero: '', uf: '' }); })}>+ OAB</button>
           </div>
         </div>
 
         <div className="cartao">
           <h3>Feriados locais e suspensões</h3>
-          <p className="mudo" style={{ marginTop: 0 }}>Cadastre feriados municipais (São Luís, Tomé-Açu, Breves) e suspensões de expediente. Eles entram no cálculo de prazos.</p>
+          <p className="mudo" style={{ marginTop: 0 }}>Cadastre os feriados municipais das comarcas onde o escritório atua e as suspensões de expediente. Eles entram no cálculo de prazos.</p>
           <div className="linha-campos" style={{ alignItems: 'end' }}>
             <Campo rotulo="Data"><input type="date" value={fer.data} onChange={(e) => setFer({ ...fer, data: e.target.value })} /></Campo>
-            <Campo rotulo="Nome"><input value={fer.nome} onChange={(e) => setFer({ ...fer, nome: e.target.value })} placeholder="Aniversário de Breves" /></Campo>
+            <Campo rotulo="Nome"><input value={fer.nome} onChange={(e) => setFer({ ...fer, nome: e.target.value })} placeholder="Aniversário da cidade" /></Campo>
             <Campo rotulo="Escopo">
               <select value={fer.escopo} onChange={(e) => setFer({ ...fer, escopo: e.target.value as EscopoFeriado })}>
                 <option value="municipal">Municipal</option><option value="MA">MA</option><option value="PA">PA</option><option value="forense">Suspensão do tribunal</option>

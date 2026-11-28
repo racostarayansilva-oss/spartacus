@@ -42,7 +42,7 @@ function configJs(): string {
     chave = '';
   }
   const cfg = { supabaseUrl: env('SUPABASE_URL') || env('VITE_SUPABASE_URL'), supabaseAnonKey: chave };
-  return `window.RA_CONFIG = ${JSON.stringify(cfg)};\n`;
+  return `window.SPARTACUS_CONFIG = ${JSON.stringify(cfg)};\n`;
 }
 
 function lerCorpo(req: IncomingMessage): Promise<any> {
@@ -88,7 +88,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     caminho,
     query,
     corpo,
-    usuario: String(req.headers['x-ra-usuario'] || ''),
+    usuario: String(req.headers['x-spartacus-usuario'] || ''),
     autorizacao: String(req.headers['authorization'] || ''),
   });
   json(res, r.status, r.body);

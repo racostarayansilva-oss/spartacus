@@ -2,12 +2,12 @@
 
 ## Agora: Vercel
 
-1. Banco: siga o passo **1. Banco (Supabase)** abaixo (projeto do Spartacus, separado do ra-connect).
-2. vercel.com → **Add New → Project** → importe `racostarayansilva-oss/spartacus`. A Vercel detecta Vite; não mude o build.
+1. Banco: siga o passo **1. Banco (Supabase)** abaixo (um projeto só para o Spartacus).
+2. vercel.com → **Add New → Project** → importe o repositório do Spartacus. A Vercel detecta Vite; não mude o build.
 3. Em **Environment Variables**:
    - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (chave pública; a secreta **nunca** vai na Vercel)
    - `VITE_DOMINIO_PLATAFORMA` só quando tiver o domínio (ex.: `spartacus.adv.br`)
-   - opcionais, como no ra-connect: `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
+   - opcionais: `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
 4. Deploy. Daí em diante, todo push na `main` publica.
 
 Sem as variáveis do Supabase o site abre em **modo de testes** (dados de exemplo no navegador).

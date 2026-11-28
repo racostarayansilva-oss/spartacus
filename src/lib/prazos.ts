@@ -186,7 +186,7 @@ function contarDiasUteis(base: DataISO, dias: number, cal: Calendario): Resultad
   const avisos = pulados
     .filter((p) => p.motivo.includes('conferir'))
     .map((p) => `${p.data}: ${p.motivo} — confira no calendário do tribunal.`);
-  avisos.push('Feriados municipais (São Luís, Tomé-Açu, Breves) e suspensões de expediente devem estar cadastrados para entrar na conta.');
+  avisos.push('Feriados municipais e suspensões de expediente devem estar cadastrados em Configurações para entrar na conta.');
   return { inicio, fatal: x, dias, modo: 'uteis', pulados, avisos };
 }
 

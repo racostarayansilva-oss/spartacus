@@ -5,7 +5,7 @@ import type { Notificacao, Tarefa, Usuario } from '../store.js';
 
 const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
 
-/** "Dr. Rômulo Alves Costa" → "Rômulo"; "Ana (Controladoria)" → "Ana" */
+/** "Dr. Carlos Mendes Lima" → "Carlos"; "Ana (Controladoria)" → "Ana" */
 export const primeiroNome = (nome: string) => nome.split(/\s+/).find((p) => !/^(dr|dra|sr|sra)\.?$/i.test(p)) ?? nome;
 
 /** Formas aceitas de mencionar cada pessoa: o nome completo e, se ninguém mais tiver o mesmo, o primeiro nome. */

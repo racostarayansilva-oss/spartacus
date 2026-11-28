@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 // Em desenvolvimento, atende /api/* com as mesmas rotas da função da Vercel.
 function apiLocal(): Plugin {
   return {
-    name: 'ra-connect-api-local',
+    name: 'spartacus-api-local',
     configureServer(server: ViteDevServer) {
       server.middlewares.use('/api', async (req, res) => {
         const { atender } = await server.ssrLoadModule('/server/rotas.ts');
@@ -27,7 +27,7 @@ function apiLocal(): Plugin {
           caminho: url.pathname,
           query,
           corpo,
-          usuario: String(req.headers['x-ra-usuario'] || ''),
+          usuario: String(req.headers['x-spartacus-usuario'] || ''),
           autorizacao: String(req.headers['authorization'] || ''),
         });
         res.statusCode = r.status;

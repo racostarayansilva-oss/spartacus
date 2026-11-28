@@ -15,7 +15,6 @@ export const SECOES: Record<Secao, string> = {
 export const MENU: ItemMenu[] = [
   ['/', 'Área de trabalho', 'inicio', 'inicio'],
   ['/clientes', 'Clientes', 'clientes', 'atendimento'],
-  ['/whatsapp', 'WhatsApp', 'whatsapp', 'atendimento'],
   ['/emails', 'E-mails dos clientes', 'email', 'atendimento'],
   ['/crm', 'CRM', 'crm', 'atendimento'],
   ['/processos', 'Processos', 'processos', 'juridico'],

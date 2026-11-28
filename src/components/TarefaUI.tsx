@@ -18,7 +18,7 @@ function corDoId(id: string): string {
   return CORES_AVATAR[h % CORES_AVATAR.length];
 }
 
-/** "Dr. Rômulo Alves Costa" → "RC"; "Ana (Controladoria)" → "A" */
+/** "Dr. Carlos Mendes Lima" → "RC"; "Ana (Controladoria)" → "A" */
 export function iniciais(nome: string): string {
   const partes = nome.replace(/\(.*?\)/g, '').replace(/^(dr|dra|sr|sra)\.?\s+/i, '').trim().split(/\s+/).filter(Boolean);
   if (!partes.length) return '?';

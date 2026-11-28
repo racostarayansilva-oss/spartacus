@@ -25,7 +25,6 @@ const PRINCIPAIS: Ferramenta[] = [
   { id: 'tarefas', rota: '/tarefas', titulo: 'Atividades', descricao: 'Quadro de atividades e distribuição da equipe', icone: 'tarefas', selo: (b, eu) => b.tarefas.filter((t) => t.responsavelId === eu && t.coluna !== 'concluido').length },
   { id: 'documentos', rota: '/documentos', titulo: 'Documentos', descricao: 'Procurações, contratos e petições a partir dos modelos', icone: 'documentos' },
   { id: 'emails', rota: '/emails', titulo: 'E-mails dos clientes', descricao: 'Códigos do gov.br e avisos do Meu INSS no e-mail gerado', icone: 'email', selo: (b) => b.emails.filter((e) => !e.lido).length },
-  { id: 'whatsapp', rota: '/whatsapp', titulo: 'WhatsApp', descricao: 'Classifica pedidos e monta a resposta pronta', icone: 'whatsapp' },
   { id: 'financeiro', rota: '/financeiro', titulo: 'Financeiro', descricao: 'Honorários, receitas, despesas e valores a receber', icone: 'financeiro' },
   { id: 'producao', rota: '/producao', titulo: 'Produção e relatórios', descricao: 'Relatório diário, painel mensal e ranking', icone: 'producao' },
   { id: 'painel', rota: '/painel', titulo: 'Painel de indicadores', descricao: 'Entradas, protocolos, audiências e resultados', icone: 'painel' },

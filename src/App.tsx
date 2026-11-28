@@ -7,7 +7,6 @@ import { alterar, MODO_NUVEM, useBanco, usuarioAtual } from './store';
 import { sair, useNuvem } from './nuvem';
 import { AguardandoLiberacao, Carregando, ErroNuvem, Login, NovaSenha, OutroEscritorio } from './pages/Acesso';
 import Painel from './pages/Painel';
-import WhatsApp from './pages/WhatsApp';
 import Controladoria from './pages/Controladoria';
 import Agenda from './pages/Agenda';
 import Processos from './pages/Processos';
@@ -21,7 +20,7 @@ import Integracoes from './pages/Integracoes';
 import Configuracoes from './pages/Configuracoes';
 import Crm from './pages/Crm';
 import Documentos from './pages/Documentos';
-import RaSpeak from './pages/RaSpeak';
+import Ditado from './pages/Ditado';
 import Producao from './pages/Producao';
 import AreaTrabalho from './pages/AreaTrabalho';
 import FerramentaPdf from './pages/FerramentaPdf';
@@ -167,7 +166,6 @@ function Aplicativo() {
               <Route path="/ferramentas/dividir" element={<FerramentaPdf key="dividir" tipo="dividir" />} />
               <Route path="/ferramentas/imagens" element={<FerramentaPdf key="imagens" tipo="imagens" />} />
               <Route path="/ferramentas/juntar" element={<FerramentaPdf key="juntar" tipo="juntar" />} />
-              <Route path="/whatsapp" element={<WhatsApp />} />
               <Route path="/controladoria" element={<Controladoria />} />
               <Route path="/agenda" element={<Agenda />} />
               <Route path="/processos" element={<Processos />} />
@@ -175,8 +173,7 @@ function Aplicativo() {
               <Route path="/tarefas" element={<Tarefas />} />
               <Route path="/clientes" element={<Clientes />} />
               <Route path="/documentos" element={<Documentos />} />
-              <Route path="/ditado" element={<RaSpeak />} />
-              <Route path="/ra-speak" element={<Navigate to="/ditado" replace />} />
+              <Route path="/ditado" element={<Ditado />} />
               <Route path="/producao" element={<Producao />} />
               <Route path="/atividades" element={<Navigate to="/tarefas" replace />} />
               <Route path="/relatorios" element={<Navigate to="/producao?aba=mensal" replace />} />

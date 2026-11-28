@@ -68,7 +68,7 @@ export function responsaveisDoArquivo(linhas: LinhaLegis[]): { nome: string; tar
 }
 
 const semTitulo = (s: string) => normalizar(s).replace(/^(dr|dra|sr|sra)\.?\s+/, '');
-/** Sugere a pessoa da equipe para um nome do Legis (nome completo, primeiro nome único ou login como "racostayasminasc"). */
+/** Sugere a pessoa da equipe para um nome do Legis (nome completo, primeiro nome único ou login como "escritorioyasminadv"). */
 export function sugerirUsuario(nomeLegis: string, usuarios: Usuario[]): string | undefined {
   const equipe = usuarios.filter((u) => u.papel !== 'cliente');
   const n = semTitulo(nomeLegis);

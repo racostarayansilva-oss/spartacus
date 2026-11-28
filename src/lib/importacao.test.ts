@@ -11,7 +11,7 @@ const com = (p: Partial<ComunicacaoDjen>): ComunicacaoDjen => ({
   classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL',
   texto: '',
   partes: [],
-  advogados: [{ nome: 'ROMULO ALVES COSTA', oab: 'MA 14427' }],
+  advogados: [{ nome: 'FULANO DE TAL', oab: 'SP 123456' }],
   ...p,
 });
 
@@ -31,7 +31,7 @@ describe('importação pela OAB (DJEN)', () => {
   });
 
   it('lê os polos pelo texto da intimação', () => {
-    const t = 'PROCESSO: 1048808-80.2026.4.01.3900 CLASSE: X POLO ATIVO: MARIA ERNANDES RODRIGUES REPRESENTANTES POLO ATIVO: ROMULO ALVES COSTA - MA14427 POLO PASSIVO:INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS Destinatários: MARIA';
+    const t = 'PROCESSO: 1048808-80.2026.4.01.3900 CLASSE: X POLO ATIVO: MARIA ERNANDES RODRIGUES REPRESENTANTES POLO ATIVO: FULANO DE TAL - SP123456 POLO PASSIVO:INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS Destinatários: MARIA';
     expect(poloPeloTexto(t, 'ATIVO')).toBe('MARIA ERNANDES RODRIGUES');
     expect(poloPeloTexto(t, 'PASSIVO')).toBe('INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS');
   });
@@ -44,7 +44,7 @@ describe('importação pela OAB (DJEN)', () => {
 
   it('agrupa por processo, pega cliente do polo ativo e ignora o advogado', () => {
     const lista = [
-      com({ disponibilizacao: '2026-03-01', partes: [{ nome: 'ROMULO ALVES COSTA', polo: 'A' }, { nome: 'MARIA ERNANDES RODRIGUES', polo: 'A' }] }),
+      com({ disponibilizacao: '2026-03-01', partes: [{ nome: 'FULANO DE TAL', polo: 'A' }, { nome: 'MARIA ERNANDES RODRIGUES', polo: 'A' }] }),
       com({ disponibilizacao: '2026-11-04', partes: [{ nome: 'INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS', polo: 'P' }], orgao: 'Turma Recursal' }),
       com({ processo: '0801111-22.2025.8.10.0001', tribunal: 'TJMA', partes: [{ nome: 'ANTONIO CARLOS RIBEIRO', polo: 'A' }] }),
       com({ processo: '0000001-00.2026.8.10.0001', tribunal: 'TJMA', partes: [] }),
@@ -95,20 +95,20 @@ describe('registro retroativo da importação', () => {
   it('conta os processos já importados e atribui à conta informada', () => {
     const banco = {
       processos: [
-        { clienteId: 'c1', responsavelId: 'u-rayan', etapas: [{ etapa: 'Entrada', data: '2024-03-01', obs: 'Importado pela OAB — 1ª comunicação no DJEN em 01/03/2024' }] },
-        { clienteId: 'c2', responsavelId: 'u-rayan', etapas: [{ etapa: 'Entrada', data: '2026-10-01', obs: 'Importado pela OAB — x' }] },
+        { clienteId: 'c1', responsavelId: 'u-bia', etapas: [{ etapa: 'Entrada', data: '2024-03-01', obs: 'Importado pela OAB — 1ª comunicação no DJEN em 01/03/2024' }] },
+        { clienteId: 'c2', responsavelId: 'u-bia', etapas: [{ etapa: 'Entrada', data: '2026-10-01', obs: 'Importado pela OAB — x' }] },
         { clienteId: 'c3', responsavelId: 'u1', etapas: [{ etapa: 'Entrada', data: '2026-01-01' }] },
       ],
       clientes: [{ id: 'c1', obs: 'Importado pela OAB (DJEN)' }, { id: 'c2', obs: 'Importado pela OAB (DJEN)' }, { id: 'c3' }],
-      config: { oabs: [{ numero: '14427', uf: 'MA' }], importacoes: [] },
+      config: { oabs: [{ numero: '123456', uf: 'SP' }], importacoes: [] },
     } as unknown as Banco;
-    const r = registroRetroativo(banco, () => 'id1', 'Rayan Silva', '2026-11-04T20:00:00Z')!;
+    const r = registroRetroativo(banco, () => 'id1', 'Beatriz Lima', '2026-11-04T20:00:00Z')!;
     expect(r.processosNovos).toBe(2);
     expect(r.clientesNovos).toBe(2);
-    expect(r.usuarioId).toBe('u-rayan');
-    expect(r.usuarioNome).toBe('Rayan Silva');
+    expect(r.usuarioId).toBe('u-bia');
+    expect(r.usuarioNome).toBe('Beatriz Lima');
     expect(r.periodo).toEqual({ inicio: '2024-03-01', fim: '2026-10-01' });
     // Só cria uma vez
-    expect(registroRetroativo({ ...banco, config: { ...banco.config, importacoes: [r] } } as Banco, () => 'x', 'Rayan Silva', '')).toBeNull();
+    expect(registroRetroativo({ ...banco, config: { ...banco.config, importacoes: [r] } } as Banco, () => 'x', 'Beatriz Lima', '')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
-# RA Connect para servidor próprio (VPS). O site é gerado sem chaves: o Supabase é configurado
-# na hora pelo servidor (/config.js), a partir das variáveis do ra-connect.env.
+# Spartacus para servidor próprio (VPS). O site é gerado sem chaves: o Supabase é configurado
+# na hora pelo servidor (/config.js), a partir das variáveis do spartacus.env.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

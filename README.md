@@ -1,6 +1,6 @@
 # Spartacus
 
-Software jurídico **SaaS e white label** para escritórios de advocacia. Cada escritório tem o próprio endereço (`escritorio.spartacus.adv.br` ou domínio próprio), logo e cores, e os dados ficam isolados no banco. Feito a partir do RA Connect, sem nenhum dado de cliente dele.
+Software jurídico **SaaS e white label** para escritórios de advocacia. Cada escritório tem o próprio endereço (`escritorio.spartacus.adv.br` ou domínio próprio), logo e cores, e os dados ficam isolados no banco.
 
 *Spartacus: onde processos são batalhas e a vitória é lei.* Cores do produto: Vermelho Espartano `#A80F17`, Ferro `#120D0D`, Mármore `#F6F2EC` e Bronze `#C6A064`; Montserrat + Inter. Detalhes em [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -19,7 +19,7 @@ Software jurídico **SaaS e white label** para escritórios de advocacia. Cada e
 | **Área de trabalho** | Barra do topo com busca global (cliente, CPF, nº do processo; atalho `/`) e botão **Novo**; indicadores do dia; **Meu dia / Equipe** (atrasados, hoje, próximos 7 dias: prazos, atividades, audiências); publicações novas; clientes recentes; ferramentas em cartões |
 | **Monitor** | DJEN (7h e 13h) e DataJud (6h, 12h e 18h) rodam para todos os escritórios ativos, cada um com as próprias OABs, avisos e WhatsApp |
 
-Módulos herdados do RA Connect: Clientes e dossiê, Processos (DataJud, fases, resumo por IA), Publicações (DJEN), Prazos e agenda, Atividades (quadro), Documentos (procuração, contrato, declarações), WhatsApp, E-mails dos clientes, Painel, Produção, Financeiro, Normas (234 mil normas federais), Decisões por CPF, Ferramentas de PDF, Ditado, CRM, Diretório de senhas.
+Módulos: Clientes e dossiê, Processos (DataJud, fases, resumo por IA), Publicações (DJEN), Prazos e agenda, Atividades (quadro), Documentos (procuração, contrato, declarações), E-mails dos clientes, Painel, Produção, Financeiro, Normas (234 mil normas federais), Decisões por CPF, Ferramentas de PDF, Ditado, CRM, Diretório de senhas.
 
 ## Rodar no computador
 
@@ -52,5 +52,5 @@ infra/spartacus/             docker compose, Caddy (HTTPS por subdomínio e dom�
 
 - Feriados estaduais embutidos só de MA e PA; os demais estados entram como feriados cadastrados na implantação.
 - Cada login pertence a um escritório só.
-- O app carrega todos os dados do escritório no navegador (como no RA Connect): ótimo até alguns milhares de processos por escritório; acima disso, paginar no servidor.
+- O app carrega todos os dados do escritório no navegador: ótimo até alguns milhares de processos por escritório; acima disso, paginar no servidor.
 - Os textos dos modelos de procuração e contrato são os do previdenciário; escritórios de outras áreas precisam de modelos próprios.

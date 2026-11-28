@@ -4,7 +4,7 @@
 //
 // A API do Senado não busca por palavra, mas lista as normas por tipo e ano com ementa e apelidos
 // ("Lei de Benefícios da Previdência Social", "Código de Processo Civil"…). Com esse catálogo
-// o RA Connect faz a busca por termo no próprio servidor.
+// o Spartacus faz a busca por termo no próprio servidor.
 
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ async function lista(tipo, ano) {
   const url = `https://legis.senado.leg.br/dadosabertos/legislacao/lista.json?tipo=${tipo}&ano=${ano}`;
   for (let t = 1; ; t++) {
     try {
-      const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'RA-Connect/0.1 (catalogo de normas)' }, signal: AbortSignal.timeout(90_000) });
+      const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'Spartacus/1.0 (catalogo de normas)' }, signal: AbortSignal.timeout(90_000) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
       const docs = d?.ListaDocumento?.documentos?.documento;

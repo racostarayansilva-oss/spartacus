@@ -12,7 +12,7 @@ const FLUXO: { n: string; titulo: string; texto: string }[] = [
   { n: '01', titulo: 'A intimação chega', texto: 'Um clique busca no DJEN tudo o que saiu para as OABs do escritório, sem abrir diário por diário.' },
   { n: '02', titulo: 'O prazo se calcula', texto: 'Dias úteis pelo CPC, feriados nacionais, estaduais e municipais, recesso de 20/12 a 20/01. Exigência do INSS em dias corridos.' },
   { n: '03', titulo: 'Vira tarefa', texto: 'Com responsável, data fatal e etiqueta. Aparece no quadro de quem vai fazer, em Hoje ou Próximos dias.' },
-  { n: '04', titulo: 'Tudo fica visível', texto: 'Painel com produção, audiências e procedência. Resposta pronta para o cliente que pergunta no WhatsApp.' },
+  { n: '04', titulo: 'Tudo fica visível', texto: 'Painel com produção, audiências e procedência. Financeiro com contratos, fluxo de caixa e repasses.' },
 ];
 
 const MODULOS: { icone: string; titulo: string; texto: string }[] = [
@@ -20,7 +20,7 @@ const MODULOS: { icone: string; titulo: string; texto: string }[] = [
   { icone: 'agenda', titulo: 'Prazos e agenda', texto: 'Calculadora em dias úteis e corridos, com o motivo de cada dia pulado.' },
   { icone: 'processos', titulo: 'Processos', texto: 'JEF, cível, trabalhista e INSS numa base só; fases lidas das movimentações.' },
   { icone: 'tarefas', titulo: 'Tarefas', texto: 'Quadro por dia, pontos por complexidade, comentários e histórico.' },
-  { icone: 'whatsapp', titulo: 'Central do WhatsApp', texto: 'Classifica o pedido, acha o processo e monta a resposta.' },
+  { icone: 'financeiro', titulo: 'Financeiro', texto: 'Contratos de honorários, fluxo de caixa, DRE, contas e repasses ao cliente.' },
   { icone: 'clientes', titulo: 'Previdenciário rural', texto: 'Triagem do grupo familiar: aposentadoria rural, salário-maternidade e BPC.' },
 ];
 
