@@ -69,7 +69,7 @@ export default function Processos() {
 
       {importar && <ImportarOab aoFechar={() => setImportar(false)} />}
       {importarLegis && <ImportarProcessosLegis aoFechar={() => setImportarLegis(false)} />}
-      {novo && <FormProcesso aoFechar={() => setNovo(false)} aoSalvar={(id) => nav(`/processos/${id}`)} />}
+      {novo && <FormProcesso numeroInicial={params.get('numero') || undefined} aoFechar={() => setNovo(false)} aoSalvar={(id) => nav(`/processos/${id}`)} />}
     </>
   );
 }

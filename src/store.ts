@@ -96,6 +96,12 @@ export interface Audiencia {
 export interface Intimacao {
   id: string; disponibilizacao: DataISO; tribunal: string; processoNumero: string; texto: string;
   dias: number; responsavelId?: string; status: 'nova' | 'tratada'; prazoId?: string; origem: 'djen' | 'manual';
+  /** Contagem do prazo (padrão: dias úteis) */
+  contagem?: 'uteis' | 'corridos';
+  /** Lado do escritório no processo, pelos intimados do DJEN (A = autor, P = réu) */
+  polo?: 'A' | 'P';
+  /** Baixa sem gerar prazo (ciência, ato para outra parte…) */
+  semPrazo?: boolean;
 }
 export interface Compromisso {
   id: string; titulo: string; data: DataISO; origem: 'judicial' | 'inss' | 'audiencia' | 'interno';

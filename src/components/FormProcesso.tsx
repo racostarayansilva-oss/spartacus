@@ -11,13 +11,13 @@ import { Campo, Modal } from './ui';
 
 const MAX_OPCOES = 100;
 
-export function FormProcesso({ processo, aoFechar, aoSalvar }: { processo?: Processo; aoFechar: () => void; aoSalvar?: (id: string) => void }) {
+export function FormProcesso({ processo, numeroInicial, aoFechar, aoSalvar }: { processo?: Processo; numeroInicial?: string; aoFechar: () => void; aoSalvar?: (id: string) => void }) {
   const b = useBanco();
   const editando = !!processo;
   const inicial = partesDoAssunto(processo?.assunto || '');
   const [f, setF] = useState({
     tipo: processo?.tipo ?? ('JEF' as TipoProcesso),
-    numero: processo?.numero ?? '',
+    numero: processo?.numero ?? numeroInicial ?? '',
     clienteId: processo?.clienteId ?? '',
     classe: inicial.classe,
     contra: inicial.contra,

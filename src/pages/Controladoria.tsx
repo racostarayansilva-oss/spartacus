@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { alterar, Banco, Intimacao, nomeCliente, nomeUsuario, novoId, useBanco } from '../store';
 import { ROTULO_SITUACAO, tarefaDaIntimacao } from '../lib/tarefas';
-import { prazoJudicial, situacaoPrazo } from '../lib/prazos';
+import { Calendario, prazoCorrido, prazoJudicial, situacaoPrazo } from '../lib/prazos';
 import { formatar, formatarComSemana, hoje, somarDias } from '../lib/datas';
 import { cnjValido, formatarCnj } from '../lib/cnj';
 import { api } from '../api';
-import { idIntimacaoDjen, intimacaoDaComunicacao, sugerirDias } from '../lib/intimacoes';
+import { analisarPublicacao, idIntimacaoDjen, intimacaoDaComunicacao } from '../lib/intimacoes';
 import { Campo, Segmentos, Topo, Vazio } from '../components/ui';
 import { MonitorAutomatico } from '../components/MonitorAutomatico';
 
@@ -54,14 +54,15 @@ export default function Controladoria() {
   const adicionarManual = () => {
     if (!manual.texto.trim()) return;
     alterar((db) => {
-      db.intimacoes.push({ id: novoId(), ...manual, processoNumero: formatarCnj(manual.processoNumero), dias: sugerirDias(manual.texto), status: 'nova', origem: 'manual' });
+      const a = analisarPublicacao(manual.texto);
+      db.intimacoes.push({ id: novoId(), ...manual, processoNumero: formatarCnj(manual.processoNumero), dias: a.dias, contagem: a.contagem, status: 'nova', origem: 'manual' });
     });
     setManual({ disponibilizacao: hoje(), tribunal: '', processoNumero: '', texto: '' });
   };
 
   return (
     <>
-      <Topo titulo="Controladoria" subtitulo="Caixa de intimações: cada publicação vira um prazo com responsável e data fatal.">
+      <Topo titulo="Controladoria" subtitulo="Caixa de intimações: o sistema lê cada publicação e sugere o prazo; a equipe confere e gera o prazo ou dá baixa.">
         <Segmentos valor={filtro} aoMudar={setFiltro} opcoes={[['nova', 'Sem tratar'], ['tratada', 'Tratadas'], ['todas', 'Todas']]} />
         <button className="btn primario" onClick={buscarDjen} disabled={buscando}>{buscando ? 'Buscando…' : 'Buscar no DJEN (OAB)'}</button>
       </Topo>
@@ -91,21 +92,43 @@ export default function Controladoria() {
   );
 }
 
+const CERTEZA: Record<'alta' | 'media' | 'baixa', [string, string]> = {
+  alta: ['verde', 'prazo lido no texto'],
+  media: ['ambar', 'confira'],
+  baixa: ['vermelho', 'leia a publicação'],
+};
+
 function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
+  const analise = analisarPublicacao(i.texto, { polo: i.polo });
   const [dias, setDias] = useState(i.dias);
+  const [contagem, setContagem] = useState<'uteis' | 'corridos'>(i.contagem || analise.contagem);
   const [resp, setResp] = useState(i.responsavelId || b.config.usuarioAtualId);
   const [aberto, setAberto] = useState(false);
   const [criarTarefa, setCriarTarefa] = useState(true);
-  const calc = prazoJudicial(i.disponibilizacao, Math.max(1, dias || 1), opcoesCalendario(b));
+  const opcoes = opcoesCalendario(b);
+  const n = Math.max(1, dias || 1);
+  // Corridos: conta a partir da publicação (1º dia útil após a disponibilização)
+  const calc = contagem === 'uteis'
+    ? prazoJudicial(i.disponibilizacao, n, opcoes)
+    : { ...prazoCorrido(new Calendario(opcoes).proximoUtil(i.disponibilizacao), n, opcoes), publicacao: new Calendario(opcoes).proximoUtil(i.disponibilizacao) };
   const situ = situacaoPrazo(calc.fatal, hoje());
   const proc = b.processos.find((p) => p.numero.replace(/\D/g, '') === i.processoNumero.replace(/\D/g, ''));
   const tarefa = b.tarefas.find((t) => t.intimacaoId === i.id);
+  const nova = i.status === 'nova';
+  const [cor, rotuloCerteza] = CERTEZA[analise.certeza];
+  const evento = analise.evento;
+  const eventoAgendado = evento && b.compromissos.some((c) => c.origem === 'audiencia' && c.data === evento.data && c.base === `Intimação ${i.id}`);
+
+  const marcarTratada = (db: Banco, extra: Partial<Intimacao>) => {
+    const x = db.intimacoes.find((y) => y.id === i.id)!;
+    Object.assign(x, { status: 'tratada', dias, contagem, responsavelId: resp }, extra);
+  };
 
   const tratar = () =>
     alterar((db) => {
       const prazoId = novoId();
       db.compromissos.push({
-        id: prazoId, titulo: `Prazo ${dias}d — ${i.processoNumero}`, data: calc.fatal, origem: 'judicial',
+        id: prazoId, titulo: `Prazo ${dias}d${contagem === 'corridos' ? ' corridos' : ''} — ${i.processoNumero}`, data: calc.fatal, origem: 'judicial',
         responsavelId: resp, status: 'pendente', processoId: proc?.id ?? null, base: `Disponib. ${formatar(i.disponibilizacao)}`,
       });
       if (criarTarefa && !db.tarefas.some((t) => t.intimacaoId === i.id)) {
@@ -115,11 +138,17 @@ function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
           nomeCliente: proc ? nomeCliente(db, proc.clienteId) : undefined, etiquetaPrazo, usuarioId: db.config.usuarioAtualId, agora: new Date().toISOString(),
         }));
       }
-      const x = db.intimacoes.find((y) => y.id === i.id)!;
-      x.status = 'tratada';
-      x.dias = dias;
-      x.responsavelId = resp;
-      x.prazoId = prazoId;
+      marcarTratada(db, { prazoId, semPrazo: false });
+    });
+
+  const darBaixa = () => alterar((db) => marcarTratada(db, { semPrazo: true }));
+
+  const agendarEvento = () => evento &&
+    alterar((db) => {
+      db.compromissos.push({
+        id: novoId(), titulo: `${evento.tipo === 'audiencia' ? 'Audiência' : 'Perícia'}${evento.hora ? ` às ${evento.hora}` : ''} — ${proc ? nomeCliente(db, proc.clienteId) : i.processoNumero}`,
+        data: evento.data, origem: 'audiencia', responsavelId: resp, status: 'pendente', processoId: proc?.id ?? null, base: `Intimação ${i.id}`,
+      });
     });
 
   return (
@@ -128,7 +157,9 @@ function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
         <span>
           <strong>{i.tribunal}</strong> · <span className="mono">{i.processoNumero}</span>{' '}
           {i.origem === 'djen' && <span className="etiqueta violeta">DJEN</span>}{' '}
-          {i.status === 'tratada' ? <span className="etiqueta verde">tratada · {nomeUsuario(b, i.responsavelId)}</span> : <span className="etiqueta ambar">sem tratar</span>}
+          {nova
+            ? <span className="etiqueta ambar">sem tratar</span>
+            : <span className="etiqueta verde">{i.semPrazo ? 'baixa sem prazo' : 'tratada'} · {nomeUsuario(b, i.responsavelId)}</span>}
         </span>
         <span className="mudo num">disponibilizada {formatar(i.disponibilizacao)}</span>
       </div>
@@ -136,27 +167,59 @@ function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
         {aberto || i.texto.length < 260 ? i.texto : i.texto.slice(0, 260) + '…'}{' '}
         {i.texto.length >= 260 && <button className="btn pequeno" onClick={() => setAberto(!aberto)}>{aberto ? 'menos' : 'ler tudo'}</button>}
       </p>
+
+      {nova && (
+        <div className={analise.certeza === 'baixa' ? 'aviso' : 'leitura-prazo'} style={{ marginBottom: 12 }}>
+          <div><span className={`etiqueta ${cor}`}>{rotuloCerteza}</span> <b>Leitura do sistema:</b> {analise.motivo}</div>
+          {analise.trecho && <div className="mudo" style={{ marginTop: 4 }}>Trecho: “{analise.trecho}”</div>}
+          {analise.prazoDeOutro && <div className="mudo" style={{ marginTop: 4 }}>{analise.prazoDeOutro}</div>}
+        </div>
+      )}
+
+      {!proc && (
+        <div className="aviso" style={{ marginBottom: 12 }}>
+          Processo não cadastrado: o prazo fica sem cliente vinculado.{' '}
+          <Link to={`/processos?novo=1&numero=${encodeURIComponent(i.processoNumero)}`}>Cadastrar o processo</Link>
+        </div>
+      )}
+
       <div className="linha-campos" style={{ alignItems: 'end' }}>
-        <Campo rotulo="Prazo (dias úteis)"><input type="number" min={1} value={dias} onChange={(e) => setDias(Number(e.target.value))} disabled={i.status === 'tratada'} /></Campo>
+        <Campo rotulo="Prazo (dias)"><input type="number" min={1} value={dias} onChange={(e) => setDias(Number(e.target.value))} disabled={!nova} /></Campo>
+        <Campo rotulo="Contagem">
+          <select value={contagem} onChange={(e) => setContagem(e.target.value as 'uteis' | 'corridos')} disabled={!nova}>
+            <option value="uteis">Dias úteis</option>
+            <option value="corridos">Dias corridos</option>
+          </select>
+        </Campo>
         <Campo rotulo="Responsável">
-          <select value={resp} onChange={(e) => setResp(e.target.value)} disabled={i.status === 'tratada'}>
+          <select value={resp} onChange={(e) => setResp(e.target.value)} disabled={!nova}>
             {b.usuarios.filter((u) => u.papel !== 'cliente').map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
           </select>
         </Campo>
-        <div>
-          <div className="mudo" style={{ fontSize: '0.8rem' }}>Publicação {formatar(calc.publicacao)} · início {formatar(calc.inicio)}</div>
-          <div>Data fatal: <strong className={`num ${situ === 'vencido' || situ === 'hoje' ? '' : ''}`} style={{ color: situ === 'vencido' || situ === 'hoje' ? 'var(--vermelho)' : undefined }}>{formatarComSemana(calc.fatal)}</strong></div>
-        </div>
-        {i.status === 'nova' && (
-          <div className="flex">
-            <label className="check" style={{ fontSize: 13 }}>
-              <input type="checkbox" checked={criarTarefa} onChange={(e) => setCriarTarefa(e.target.checked)} /> Criar tarefa para o responsável
-            </label>
-            <button className="btn primario" onClick={tratar}>Gerar prazo</button>
+        {!(i.status === 'tratada' && i.semPrazo) && (
+          <div>
+            <div className="mudo" style={{ fontSize: '0.8rem' }}>Publicação {formatar(calc.publicacao)} · início {formatar(calc.inicio)}</div>
+            <div>Data fatal: <strong className="num" style={{ color: situ === 'vencido' || situ === 'hoje' ? 'var(--vermelho)' : undefined }}>{formatarComSemana(calc.fatal)}</strong></div>
           </div>
         )}
-        {tarefa && <Link to="/tarefas?aba=lista" className="mudo" style={{ fontSize: 13 }}>Tarefa criada: {tarefa.titulo} ({ROTULO_SITUACAO[tarefa.coluna]})</Link>}
       </div>
+
+      {nova && (
+        <div className="flex mt" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <label className="check" style={{ fontSize: 13 }}>
+            <input type="checkbox" checked={criarTarefa} onChange={(e) => setCriarTarefa(e.target.checked)} /> Criar tarefa para o responsável
+          </label>
+          <button className={analise.semPrazo ? 'btn' : 'btn primario'} onClick={tratar}>Gerar prazo</button>
+          <button className={analise.semPrazo ? 'btn primario' : 'btn'} onClick={darBaixa}>Dar baixa sem prazo</button>
+        </div>
+      )}
+      {evento && (
+        <div className="flex mt" style={{ gap: 8, alignItems: 'center' }}>
+          <span>{evento.tipo === 'audiencia' ? 'Audiência' : 'Perícia'} em <b>{formatarComSemana(evento.data)}</b>{evento.hora && ` às ${evento.hora}`}</span>
+          {eventoAgendado ? <span className="etiqueta verde">na agenda</span> : <button className="btn pequeno" onClick={agendarEvento}>Pôr na agenda</button>}
+        </div>
+      )}
+      {tarefa && <div className="mt"><Link to="/tarefas?aba=lista" className="mudo" style={{ fontSize: 13 }}>Tarefa criada: {tarefa.titulo} ({ROTULO_SITUACAO[tarefa.coluna]})</Link></div>}
       {calc.avisos.filter((a) => a.includes('conferir')).map((a) => <div key={a} className="aviso mt">{a}</div>)}
     </div>
   );

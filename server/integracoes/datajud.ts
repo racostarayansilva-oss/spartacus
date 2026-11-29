@@ -40,13 +40,23 @@ export async function processoPorNumero(numero: string): Promise<ProcessoDataJud
   if (!alias) throw new ErroApi(400, `Tribunal não suportado (J=${cnj.justica}, TR=${cnj.tribunal}).`);
 
   const chave = env('DATAJUD_API_KEY') || CHAVE_PUBLICA_PADRAO;
-  const dados = await buscarJson(`https://api-publica.datajud.cnj.jus.br/api_publica_${alias}/_search`, {
+  const consultar = (timeoutMs: number) => buscarJson(`https://api-publica.datajud.cnj.jus.br/api_publica_${alias}/_search`, {
     method: 'POST',
     headers: { Authorization: `APIKey ${chave}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: { match: { numeroProcesso: cnj.digitos } }, size: 10 }),
-    // O DataJud do CNJ tem levado 30–40 s para responder; a função da Vercel tem até 60 s.
-    timeoutMs: 55_000,
+    timeoutMs,
   });
+  // O DataJud do CNJ às vezes recusa por sobrecarga (es_rejected_execution_exception): tenta mais uma vez.
+  let dados: any;
+  try {
+    dados = await consultar(45_000);
+    if (!dados?.hits) throw new ErroApi(503, 'DataJud sobrecarregado', dados?.error);
+  } catch (e: any) {
+    if (e?.status === 400 || e?.status === 404) throw e;
+    await esperar(5_000);
+    dados = await consultar(45_000);
+    if (!dados?.hits) throw new ErroApi(503, 'O DataJud do CNJ está sobrecarregado agora. Tente de novo em alguns minutos.');
+  }
 
   const hits: any[] = dados?.hits?.hits || [];
   if (!hits.length) throw new ErroApi(404, `Processo não encontrado no DataJud (${alias}).`);

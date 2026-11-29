@@ -283,3 +283,4 @@ tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: v
 .marca-logo { background: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .checklist .etiqueta-opcional { margin-left: 8px; font-size: 11px; color: var(--texto-3); text-transform: uppercase; letter-spacing: 0.08em; }
+.leitura-prazo { background: var(--superficie-2); padding: 10px 14px; border-radius: var(--raio-md); font-size: 14px; }
