@@ -6,7 +6,7 @@ const rt = ((globalThis as any).SPARTACUS_CONFIG || {}) as {
 
 export const SUPABASE_URL: string = rt.supabaseUrl || import.meta.env.VITE_SUPABASE_URL || '';
 export const SUPABASE_ANON_KEY: string = rt.supabaseAnonKey || import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-/** Domínio da plataforma (ex.: spartacus.adv.br). Os escritórios ficam em slug.spartacus.adv.br ou no domínio próprio. */
+/** Domínio da plataforma (ex.: spartacusadv.com.br). Os escritórios ficam em slug.spartacusadv.com.br ou no domínio próprio. */
 export const DOMINIO_PLATAFORMA: string = rt.dominioPlataforma || import.meta.env.VITE_DOMINIO_PLATAFORMA || '';
-/** Domínio dos e-mails dos clientes, comum a todos os escritórios (ex.: clientes.spartacus.adv.br). Vazio = cada escritório usa o próprio. */
+/** Domínio dos e-mails dos clientes, comum a todos os escritórios (ex.: clientes.spartacusadv.com.br). Vazio = cada escritório usa o próprio. */
 export const DOMINIO_EMAILS: string = (rt.dominioEmails || import.meta.env.VITE_DOMINIO_EMAILS || '').trim().toLowerCase();

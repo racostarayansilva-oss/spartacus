@@ -27,7 +27,7 @@ export function sufixoAleatorio(): string {
 /**
  * Gera um endereço que ainda não está em uso por outro cliente.
  * No domínio da plataforma (compartilhado por todos os escritórios) o endereço termina com o endereço do
- * escritório (slug): maria.souza.k3f9.silva@clientes.spartacus.adv.br. Assim o e-mail chega ao escritório certo
+ * escritório (slug): maria.souza.k3f9.silva@clientes.spartacusadv.com.br. Assim o e-mail chega ao escritório certo
  * e dois escritórios nunca geram o mesmo endereço.
  */
 export function gerarEmailCliente(nome: string, dominio: string, emUso: Set<string>, sorteio = sufixoAleatorio, slugEscritorio?: string): string {

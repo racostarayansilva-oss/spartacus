@@ -47,7 +47,7 @@ function ehChaveDaPlataforma(chave: string): boolean {
 export const emailsDaPlataformaConfigurados = () => !!(env('DOMINIO_EMAILS') && env('EMAIL_ENTRADA_CHAVE') && bancoMonitorConfigurado());
 
 /**
- * E-mail no domínio da plataforma: o escritório vem do próprio endereço (…k3f9.silva@clientes.spartacus.adv.br).
+ * E-mail no domínio da plataforma: o escritório vem do próprio endereço (…k3f9.silva@clientes.spartacusadv.com.br).
  * Gravado com a chave secreta pela função receber_email_plataforma, que confere escritório, plano e cliente.
  */
 async function receberDaPlataforma(para: string, email: EmailLido): Promise<{ id: string }> {

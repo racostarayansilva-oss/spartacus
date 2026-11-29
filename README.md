@@ -1,6 +1,6 @@
 # Spartacus
 
-Software jurídico **SaaS e white label** para escritórios de advocacia. Cada escritório tem o próprio endereço (`escritorio.spartacus.adv.br` ou domínio próprio), logo e cores, e os dados ficam isolados no banco.
+Software jurídico **SaaS e white label** para escritórios de advocacia. Cada escritório tem o próprio endereço (`escritorio.spartacusadv.com.br` ou domínio próprio), logo e cores, e os dados ficam isolados no banco.
 
 *Spartacus: onde processos são batalhas e a vitória é lei.* Cores do produto: Vermelho Espartano `#A80F17`, Ferro `#120D0D`, Mármore `#F6F2EC` e Bronze `#C6A064`; Montserrat + Inter. Detalhes em [docs/DESIGN.md](docs/DESIGN.md).
 

@@ -30,7 +30,7 @@ Para quem faz a implantação na equipe Spartacus. O mesmo roteiro aparece na **
 
 Plataforma → **Novo escritório**: nome, endereço (o subdomínio é sugerido pelo nome), plano, OABs (`123456/SP, 7890/MA`) e e-mail do administrador. Ao criar:
 
-- o escritório fica em `slug.DOMINIO_PLATAFORMA` (ex.: `silva.spartacus.adv.br`);
+- o escritório fica em `slug.DOMINIO_PLATAFORMA` (ex.: `silva.spartacusadv.com.br`);
 - o e-mail do administrador já está liberado: ele entra pelo endereço do escritório em **Primeiro acesso? Criar senha**.
 
 ## 2. Marca (15 min)

@@ -439,7 +439,7 @@ revoke execute on function public.receber_email(text, text, text, text, text, te
 grant execute on function public.receber_email(text, text, text, text, text, text, jsonb, timestamptz) to anon, authenticated;
 
 -- Domínio da plataforma (um Worker para todos): o escritório vem do fim do endereço,
--- maria.souza.k3f9.silva@clientes.spartacus.adv.br → escritório "silva". Só o servidor chama (chave secreta).
+-- maria.souza.k3f9.silva@clientes.spartacusadv.com.br → escritório "silva". Só o servidor chama (chave secreta).
 create or replace function public.receber_email_plataforma(
   p_para text, p_de text, p_assunto text, p_texto text, p_html text, p_anexos jsonb, p_recebido_em timestamptz
 ) returns text

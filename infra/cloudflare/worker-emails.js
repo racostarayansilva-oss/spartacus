@@ -1,6 +1,6 @@
 // Spartacus — Email Worker da plataforma (um só para todos os escritórios).
 // O Cloudflare Email Routing entrega aqui todo e-mail que chega no domínio dos clientes
-// (ex.: maria.souza.k3f9.silva@clientes.spartacus.adv.br) e o Worker repassa ao Spartacus.
+// (ex.: maria.souza.k3f9.silva@clientes.spartacusadv.com.br) e o Worker repassa ao Spartacus.
 //
 // No Worker, cadastre em Settings → Variables and Secrets:
 //   SPARTACUS_URL    = https://SEU_DOMINIO/api/email/entrada      (texto)
