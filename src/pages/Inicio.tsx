@@ -28,7 +28,7 @@ const MODULOS: { icone: string; titulo: string; texto: string }[] = [
 /** O que todo plano tem (o Recruta é a base dos outros). */
 const BASE_RECRUTA = [
   'Clientes e dossiê',
-  'Processos, com consulta ao DataJud',
+  'Processos e movimentações',
   'Publicações do DJEN pelas OABs do escritório',
   'Prazos, agenda e atividades',
   'Documentos, normas e ferramentas de PDF',
@@ -137,7 +137,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
             </div>
             <ul className="pub-garantias">
               <li><Icone nome="cpf" tamanho={16} />Acesso só para a equipe liberada</li>
-              <li><Icone nome="integracoes" tamanho={16} />DJEN e DataJud (CNJ)</li>
+              <li><Icone nome="integracoes" tamanho={16} />DJEN (CNJ)</li>
               <li><Icone nome="agenda" tamanho={16} />Prazos com feriados nacionais, estaduais e municipais</li>
             </ul>
           </div>
@@ -222,6 +222,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
       <footer className="pub-rodape">
         {!escritorio && <LogoSpartacus tamanho={15} />}
         <p>© {ano} {escritorio ? [marca.nome, marca.rodape].filter(Boolean).join(' · ') : PRODUTO}{escritorio ? ` · feito com ${PRODUTO}` : ''}</p>
+        <p className="pub-rodape-links"><a href="/termos">Termos de Uso</a> · <a href="/privacidade">Política de Privacidade</a></p>
       </footer>
     </div>
   );

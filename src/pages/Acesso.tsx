@@ -34,6 +34,7 @@ function Moldura({ titulo, subtitulo, voltar, children }: { titulo: string; subt
           </div>
           {children}
           <p className="acesso-rodape">{escritorio ? `Acesso restrito à equipe · ${PRODUTO}` : SLOGAN}</p>
+          <p className="acesso-rodape" style={{ marginTop: 4 }}><a href="/termos">Termos de Uso</a> · <a href="/privacidade">Privacidade</a></p>
         </div>
       </main>
     </div>

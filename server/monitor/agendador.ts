@@ -1,7 +1,8 @@
 // Agenda do monitor (horário de Brasília), para todos os escritórios ativos. Liga sozinho no servidor próprio quando há SUPABASE_SECRET_KEY;
-// MONITOR_ATIVO=0 desliga.
+// só liga com MONITOR_ATIVO=1. O DataJud só entra na agenda com DATAJUD_ATIVO=1 (ver integracoes/datajud.ts).
 import { env } from '../http.js';
 import { bancoMonitorConfigurado } from './banco.js';
+import { dataJudLigado } from '../integracoes/datajud.js';
 import { executar, hojeBrasil, Rotina } from './rotinas.js';
 
 const AGENDA: Record<Rotina, number[]> = {
@@ -9,7 +10,7 @@ const AGENDA: Record<Rotina, number[]> = {
   datajud: [6, 12, 18],
 };
 
-export const monitorLigado = () => bancoMonitorConfigurado() && env('MONITOR_ATIVO') !== '0';
+export const monitorLigado = () => bancoMonitorConfigurado() && env('MONITOR_ATIVO') === '1';
 
 const feitas = new Set<string>();
 
@@ -23,6 +24,7 @@ function verificar() {
   for (const [rotina, horas] of Object.entries(AGENDA) as [Rotina, number[]][]) {
     const chave = `${rotina}:${dia}:${hora}`;
     if (!horas.includes(hora) || feitas.has(chave)) continue;
+    if (rotina === 'datajud' && !dataJudLigado()) continue;
     feitas.add(chave);
     void executar(rotina, 'agenda');
   }
@@ -38,4 +40,4 @@ export function iniciarMonitor() {
   setInterval(verificar, 60_000).unref();
 }
 
-export const AGENDA_TEXTO = 'DJEN às 7h e 13h; DataJud às 6h, 12h e 18h';
+export const agendaTexto = () => (dataJudLigado() ? 'DJEN às 7h e 13h; DataJud às 6h, 12h e 18h' : 'DJEN às 7h e 13h');

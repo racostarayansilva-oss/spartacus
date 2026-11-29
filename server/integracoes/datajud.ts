@@ -5,6 +5,11 @@ import { aliasDataJud, cnjValido, parseCnj } from '../../src/lib/cnj.js';
 import { ErroApi, buscarJson, env, esperar } from '../http.js';
 
 // Chave pública divulgada pelo CNJ na wiki do DataJud. Use DATAJUD_API_KEY para trocar quando o CNJ atualizar.
+// Desligado por padrão: os termos de uso do CNJ (cláusulas 3.3 e 3.8) não permitem uso comercial da API pública.
+// DATAJUD_ATIVO=1 liga (só para uso não comercial ou com autorização do CNJ).
+export const dataJudLigado = () => env('DATAJUD_ATIVO') === '1';
+const desligado = () => new ErroApi(503, 'Consulta ao DataJud desligada: os termos do CNJ não permitem uso comercial. Os andamentos voltam com o novo fornecedor.');
+
 const CHAVE_PUBLICA_PADRAO = 'cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==';
 
 export interface ProcessoDataJud {
@@ -33,6 +38,7 @@ function acharValorCausa(fonte: any): number | undefined {
 }
 
 export async function processoPorNumero(numero: string): Promise<ProcessoDataJud> {
+  if (!dataJudLigado()) throw desligado();
   const cnj = parseCnj(numero);
   if (!cnj) throw new ErroApi(400, 'Número CNJ deve ter 20 dígitos.');
   if (!cnjValido(numero)) throw new ErroApi(400, 'Dígito verificador do número CNJ não confere.');
@@ -96,6 +102,7 @@ function converter(fontes: any[], numero: string, alias: string): ProcessoDataJu
  * Devolve só os encontrados, pelos 20 dígitos.
  */
 export async function processosEmLote(alias: string, numeros: string[], tentativas = 4): Promise<Map<string, ProcessoDataJud>> {
+  if (!dataJudLigado()) throw desligado();
   const digitos = [...new Set(numeros.map((n) => parseCnj(n)?.digitos).filter(Boolean) as string[])].slice(0, 50);
   const resultado = new Map<string, ProcessoDataJud>();
   if (!digitos.length) return resultado;

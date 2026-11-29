@@ -7,6 +7,11 @@ import { atender } from './rotas.js';
 import { env } from './http.js';
 import { iniciarMonitor } from './monitor/agendador.js';
 import { atenderMonitor } from './monitor/rotas.js';
+import { ipDoCliente, Limitador, regrasDoCaminho } from './limite.js';
+import { ehSitePublico, robots, sitemap } from './seo.js';
+
+const limitador = new Limitador();
+setInterval(() => limitador.limpar(), 5 * 60_000).unref();
 
 const PASTA = join(process.cwd(), 'dist');
 const PORTA = Number(env('PORT')) || 3000;
@@ -24,6 +29,8 @@ const SEGURANCA: Record<string, string> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=31536000',
   'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)',
+  // Ninguém abre o Spartacus dentro de outro site (clickjacking)
+  'X-Frame-Options': 'SAMEORIGIN',
 };
 
 /** Configuração pública que o navegador precisa (a chave anon do Supabase é pública por natureza). */
@@ -76,6 +83,15 @@ function json(res: ServerResponse, status: number, corpo: unknown) {
 }
 
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
+  // Limite de requisições por IP, antes de ler o corpo
+  const ip = ipDoCliente(req);
+  for (const regra of regrasDoCaminho(url.pathname.replace(/^\/api\/?/, ''))) {
+    const esperar = limitador.bater(ip, regra);
+    if (esperar) {
+      res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': String(esperar), ...SEGURANCA });
+      return res.end(JSON.stringify({ erro: `Muitas requisições. Tente de novo em ${esperar} segundo(s).` }));
+    }
+  }
   const query: Record<string, string> = {};
   url.searchParams.forEach((v, k) => (query[k] = v));
   let corpo: any;
@@ -150,7 +166,18 @@ export async function dominioPermitido(dominio: string): Promise<boolean> {
 
 const servidor = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
+  const publico = ehSitePublico(String(req.headers.host || ''));
+  // Fora do site público: nada é indexado (cabeçalho vale para HTML, JSON e arquivos)
+  if (!publico) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   try {
+    if (url.pathname === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': TIPOS['.txt'], 'Cache-Control': 'public, max-age=3600', ...SEGURANCA });
+      return res.end(robots(publico, (env('DOMINIO_PLATAFORMA') || '').toLowerCase()));
+    }
+    if (url.pathname === '/sitemap.xml' && publico) {
+      res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', ...SEGURANCA });
+      return res.end(sitemap((env('DOMINIO_PLATAFORMA') || '').toLowerCase()));
+    }
     if (url.pathname === '/saude') return json(res, 200, { ok: true });
     if (url.pathname === '/interno/dominio-permitido') {
       const ok = await dominioPermitido(url.searchParams.get('domain') || '');
