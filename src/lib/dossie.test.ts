@@ -1,5 +1,5 @@
 import type { Banco, Cliente } from '../store';
-import { analiseIdade, documentosPadrao, dossieHtml, dossieTexto, pendentes, tempoAte } from './dossie';
+import { analiseIdade, documentosPadrao, dossieHtml, dossieTexto, ehOpcional, obrigatorios, pendentes, tempoAte, trocarBeneficio } from './dossie';
 
 const banco = { corretores: [{ id: 'k1', nome: 'P. Lucas', telefone: '', regioes: [] }] } as unknown as Banco;
 const cliente: Cliente = {
@@ -43,6 +43,47 @@ describe('Dossiê do cliente', () => {
     expect(docs.every((d) => !d.entregue)).toBe(true);
     expect(documentosPadrao(undefined, () => 'x')).toEqual([]);
     expect(pendentes(cliente).map((d) => d.nome)).toEqual(['CNIS atualizado']);
+  });
+
+  it('opcionais ("se tiver", "se rural"…) não contam como faltando', () => {
+    let n = 0;
+    const docs = documentosPadrao('aposentadoria_rural', () => `x${++n}`);
+    const obrigatoriosRural = docs.filter((d) => !ehOpcional(d)).map((d) => d.nome);
+    expect(obrigatoriosRural).not.toContain('Laudos médicos (se tiver)');
+    expect(obrigatoriosRural).toContain('Autodeclaração do segurado especial (rural)');
+    // Tudo o que é obrigatório entregue = completo, mesmo com os opcionais em aberto
+    const c = { documentos: docs.map((d) => ({ ...d, entregue: !ehOpcional(d) })) };
+    expect(pendentes(c)).toEqual([]);
+    expect(obrigatorios(c).length).toBe(obrigatoriosRural.length);
+    // Vale também para documento adicionado à mão
+    expect(pendentes({ documentos: [{ id: 'm', nome: 'Termo de curatela (se houver)', entregue: false }] })).toEqual([]);
+  });
+
+  it('listas completadas: híbrida, maternidade rural e pensão', () => {
+    const nomes = (b: Parameters<typeof documentosPadrao>[0]) => documentosPadrao(b, () => 'x').map((d) => d.nome);
+    expect(nomes('aposentadoria_hibrida')).toContain('Autodeclaração do segurado especial (rural)');
+    expect(nomes('maternidade')).toContain('Autodeclaração do segurado especial (se rural)');
+    expect(nomes('pensao')).toEqual(expect.arrayContaining(['Comprovante de residência', 'Certidão de nascimento dos filhos dependentes (se houver)']));
+    expect(nomes('incapacidade')).toContain('Carta de indeferimento do INSS (se for ação judicial)');
+  });
+
+  it('trocar o benefício troca a lista sem perder o que já foi entregue', () => {
+    let n = 0;
+    const id = () => `n${++n}`;
+    const atuais = [
+      { id: 'a1', nome: 'RG e CPF', entregue: true },                                   // nas duas listas, entregue
+      { id: 'a2', nome: 'Documentos que comprovem atividade rural', entregue: false },  // só da rural, não entregue: sai
+      { id: 'a3', nome: 'Carteira de Trabalho (todas as páginas com anotação)', entregue: true }, // só da rural, entregue: fica
+      { id: 'a4', nome: 'Foto do imóvel', entregue: false },                             // adicionado à mão: fica
+    ];
+    const nova = trocarBeneficio(atuais, 'aposentadoria_rural', 'bpc_idoso', id);
+    const porNome = new Map(nova.map((d) => [d.nome, d]));
+    expect(porNome.get('RG e CPF')).toMatchObject({ id: 'a1', entregue: true });
+    expect(porNome.has('CadÚnico atualizado')).toBe(true);
+    expect(porNome.has('Documentos que comprovem atividade rural')).toBe(false);
+    expect(porNome.get('Carteira de Trabalho (todas as páginas com anotação)')?.entregue).toBe(true);
+    expect(porNome.has('Foto do imóvel')).toBe(true);
+    expect(new Set(nova.map((d) => d.nome)).size).toBe(nova.length); // sem repetidos
   });
 
   it('texto no formato do dossiê manual', () => {

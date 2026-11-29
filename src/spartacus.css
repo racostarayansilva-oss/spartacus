@@ -282,3 +282,4 @@ tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: v
 .marca img { display: block; height: auto; max-width: 100%; }
 .marca-logo { background: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.checklist .etiqueta-opcional { margin-left: 8px; font-size: 11px; color: var(--texto-3); text-transform: uppercase; letter-spacing: 0.08em; }

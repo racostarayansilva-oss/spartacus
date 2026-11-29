@@ -3,7 +3,7 @@ import { InputHTMLAttributes, useState } from 'react';
 import { alterar, Beneficio, Cliente, novoId, useBanco } from '../../store';
 import { cpfValido, formatarCpf, somenteDigitos } from '../../lib/cpf';
 import { hoje } from '../../lib/datas';
-import { BENEFICIOS, documentosPadrao } from '../../lib/dossie';
+import { BENEFICIOS, documentosPadrao, trocarBeneficio } from '../../lib/dossie';
 import { Campo, Modal } from '../ui';
 
 const ORIGEM: Record<Cliente['origem'], string> = { corretor: 'Corretor parceiro', indicacao: 'Indicação', trafego: 'Tráfego pago', nao_informada: 'Não informada' };
@@ -36,8 +36,14 @@ export default function FormCliente({ cliente, aoFechar, aoSalvar }: { cliente?:
         db.corretores.push({ id: corretorId, nome: corretorNovo.nome.trim(), telefone: corretorNovo.telefone.trim(), regioes: f.cidade ? [f.cidade.trim()] : [] });
       }
       const anterior = db.clientes.find((c) => c.id === id);
-      // Benefício escolhido e ainda sem lista: já entra com os documentos padrão a conferir
-      const documentos = (anterior?.documentos?.length || f.documentos?.length) ? (f.documentos ?? anterior?.documentos) : documentosPadrao(f.beneficio, novoId);
+      // Benefício escolhido e ainda sem lista: já entra com os documentos padrão a conferir.
+      // Benefício trocado: a lista passa a ser a do novo, sem perder o que já foi entregue.
+      const atuais = anterior?.documentos ?? f.documentos ?? [];
+      const documentos = !atuais.length
+        ? documentosPadrao(f.beneficio, novoId)
+        : anterior && anterior.beneficio !== f.beneficio
+          ? trocarBeneficio(atuais, anterior.beneficio, f.beneficio, novoId)
+          : atuais;
       const dados: Cliente = {
         ...(anterior ?? { id, criadoEm: hoje() }), ...f,
         id, nome: f.nome!.trim(), cpf, telefone: (f.telefone || '').trim(), uf: f.uf?.trim().toUpperCase() || undefined,

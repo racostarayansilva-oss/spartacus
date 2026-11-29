@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { alterar, Cliente, nomeUsuario, novoId, useBanco, usuarioAtual } from '../../store';
 import { formatarCpf } from '../../lib/cpf';
 import { formatar, hoje } from '../../lib/datas';
-import { analiseIdade, BENEFICIOS, documentosPadrao, dossieHtml, dossieTexto, pendentes } from '../../lib/dossie';
+import { analiseIdade, BENEFICIOS, documentosPadrao, dossieHtml, dossieTexto, ehOpcional, obrigatorios, pendentes } from '../../lib/dossie';
 import { imprimirDocumento } from '../../lib/modelosEstilo';
 import { Icone } from '../icones';
 import { Topo, Vazio } from '../ui';
@@ -99,6 +99,8 @@ export default function Dossie({ cliente: c, aoVoltar }: { cliente: Cliente; aoV
   const analise = analiseIdade(c, h);
   const docs = c.documentos ?? [];
   const faltam = pendentes(c);
+  const obrig = obrigatorios(c).length;
+  const opcionaisAbertos = docs.filter((d) => !d.entregue && ehOpcional(d));
   const anotacoes = [...(c.anotacoes ?? [])].sort((x, y) => y.data.localeCompare(x.data));
   const corretor = b.corretores.find((k) => k.id === c.corretorId);
   const processos = b.processos.filter((p) => p.clienteId === c.id);
@@ -207,9 +209,9 @@ export default function Dossie({ cliente: c, aoVoltar }: { cliente: Cliente; aoV
           <div className="cartao">
             <div className="cartao-cab">
               <h3>Documentos que estão faltando</h3>
-              {docs.length > 0 && <span className="mudo num">{docs.length - faltam.length} de {docs.length}</span>}
+              {obrig > 0 && <span className="mudo num">{obrig - faltam.length} de {obrig} obrigatórios</span>}
             </div>
-            {docs.length > 0 && <div className="medidor" style={{ marginBottom: 12 }}><span style={{ width: `${((docs.length - faltam.length) / docs.length) * 100}%` }} /></div>}
+            {obrig > 0 && <div className="medidor" style={{ marginBottom: 12 }}><span style={{ width: `${((obrig - faltam.length) / obrig) * 100}%` }} /></div>}
             {docs.length === 0 ? (
               <div className="grade" style={{ gap: 10, justifyItems: 'start' }}>
                 <Vazio>Nenhum documento na lista.</Vazio>
@@ -221,11 +223,11 @@ export default function Dossie({ cliente: c, aoVoltar }: { cliente: Cliente; aoV
               </div>
             ) : (
               <ul className="checklist">
-                {[...faltam, ...docs.filter((d) => d.entregue)].map((d) => (
+                {[...faltam, ...opcionaisAbertos, ...docs.filter((d) => d.entregue)].map((d) => (
                   <li key={d.id} className={d.entregue ? 'entregue' : ''}>
                     <label>
                       <input type="checkbox" checked={d.entregue} onChange={() => mudar((x) => { const y = x.documentos?.find((z) => z.id === d.id); if (y) y.entregue = !y.entregue; })} />
-                      <span>{d.nome}</span>
+                      <span>{d.nome}{ehOpcional(d) && !d.entregue && <small className="etiqueta-opcional">opcional</small>}</span>
                     </label>
                     <button className="icone-btn" title="Tirar da lista" aria-label={`Tirar ${d.nome} da lista`} onClick={() => mudar((x) => { x.documentos = (x.documentos ?? []).filter((y) => y.id !== d.id); })}>
                       <Icone nome="lixeira" tamanho={14} />

@@ -13,18 +13,26 @@ const CTPS = 'Carteira de Trabalho (todas as páginas com anotação)';
 const CNIS = 'CNIS atualizado';
 const CERTIDAO = 'Certidão de nascimento ou casamento';
 const RURAL = 'Documentos que comprovem atividade rural';
-const LAUDOS = 'Laudos médicos (se tiver)';
+const AUTODECLARACAO = 'Autodeclaração do segurado especial (rural)';
 const CADUNICO = 'CadÚnico atualizado';
+const LAUDOS_CID = 'Laudos, exames e receitas médicas (com CID)';
+const CARNES = 'Carnês ou guias de contribuição (se tiver)';
+// Opcionais: entram na lista para lembrar, mas não contam como "faltando"
+const LAUDOS = 'Laudos médicos (se tiver)';
+const INDEFERIMENTO = 'Carta de indeferimento do INSS (se for ação judicial)';
+
+/** Documento que só é pedido em alguns casos: "(se tiver)", "(se rural)", "(se for ação judicial)"… */
+const OPCIONAL = /\(se [^)]*\)/i;
 
 export const BENEFICIOS: Record<Beneficio, { rotulo: string; documentos: string[] }> = {
-  aposentadoria_rural: { rotulo: 'Aposentadoria por idade rural', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, RURAL, 'Autodeclaração do segurado especial', LAUDOS] },
-  aposentadoria_urbana: { rotulo: 'Aposentadoria por idade urbana', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, 'Carnês ou guias de contribuição (se tiver)'] },
-  aposentadoria_hibrida: { rotulo: 'Aposentadoria por idade híbrida', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, RURAL, 'Carnês ou guias de contribuição (se tiver)'] },
-  bpc_idoso: { rotulo: 'BPC/LOAS — idoso', documentos: [IDENTIDADE, RESIDENCIA, CADUNICO, 'Documentos de todos do grupo familiar', 'Comprovantes de renda da família'] },
-  bpc_deficiente: { rotulo: 'BPC/LOAS — pessoa com deficiência', documentos: [IDENTIDADE, RESIDENCIA, CADUNICO, 'Documentos de todos do grupo familiar', 'Comprovantes de renda da família', 'Laudos, exames e receitas médicas (com CID)'] },
-  maternidade: { rotulo: 'Salário-maternidade', documentos: [IDENTIDADE, 'Certidão de nascimento da criança', RESIDENCIA, CNIS, `${RURAL} (se rural)`] },
-  incapacidade: { rotulo: 'Benefício por incapacidade', documentos: [IDENTIDADE, RESIDENCIA, CTPS, CNIS, 'Laudos, exames e receitas médicas (com CID)', 'Atestado de afastamento'] },
-  pensao: { rotulo: 'Pensão por morte', documentos: [IDENTIDADE, 'Certidão de óbito', 'Certidão de casamento ou prova de união estável', 'Documentos do falecido (RG, CPF e Carteira de Trabalho)', 'CNIS do falecido'] },
+  aposentadoria_rural: { rotulo: 'Aposentadoria por idade rural', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, RURAL, AUTODECLARACAO, LAUDOS, INDEFERIMENTO] },
+  aposentadoria_urbana: { rotulo: 'Aposentadoria por idade urbana', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, CARNES, INDEFERIMENTO] },
+  aposentadoria_hibrida: { rotulo: 'Aposentadoria por idade híbrida', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, RURAL, AUTODECLARACAO, CARNES, INDEFERIMENTO] },
+  bpc_idoso: { rotulo: 'BPC/LOAS — idoso', documentos: [IDENTIDADE, RESIDENCIA, CADUNICO, 'Documentos de todos do grupo familiar', 'Comprovantes de renda da família', INDEFERIMENTO] },
+  bpc_deficiente: { rotulo: 'BPC/LOAS — pessoa com deficiência', documentos: [IDENTIDADE, RESIDENCIA, CADUNICO, 'Documentos de todos do grupo familiar', 'Comprovantes de renda da família', LAUDOS_CID, INDEFERIMENTO] },
+  maternidade: { rotulo: 'Salário-maternidade', documentos: [IDENTIDADE, 'Certidão de nascimento da criança', RESIDENCIA, CNIS, `${RURAL} (se rural)`, 'Autodeclaração do segurado especial (se rural)', INDEFERIMENTO] },
+  incapacidade: { rotulo: 'Benefício por incapacidade', documentos: [IDENTIDADE, RESIDENCIA, CTPS, CNIS, LAUDOS_CID, 'Atestado de afastamento', INDEFERIMENTO] },
+  pensao: { rotulo: 'Pensão por morte', documentos: [IDENTIDADE, RESIDENCIA, 'Certidão de óbito', 'Certidão de casamento ou prova de união estável', 'Certidão de nascimento dos filhos dependentes (se houver)', 'Documentos do falecido (RG, CPF e Carteira de Trabalho)', 'CNIS do falecido', INDEFERIMENTO] },
   outro: { rotulo: 'Outro', documentos: [] },
 };
 
@@ -32,7 +40,34 @@ export function documentosPadrao(beneficio: Beneficio | undefined, novoId: () =>
   return (beneficio ? BENEFICIOS[beneficio].documentos : []).map((nome) => ({ id: novoId(), nome, entregue: false }));
 }
 
-export const pendentes = (c: Pick<Cliente, 'documentos'>) => (c.documentos ?? []).filter((d) => !d.entregue);
+/** Opcional pelo nome; vale também para listas antigas e documentos adicionados à mão. */
+export const ehOpcional = (d: Pick<DocumentoDossie, 'nome'>) => OPCIONAL.test(d.nome);
+
+/** Obrigatórios ainda não entregues (os opcionais não contam). */
+export const pendentes = (c: Pick<Cliente, 'documentos'>) => (c.documentos ?? []).filter((d) => !d.entregue && !ehOpcional(d));
+
+/** Documentos que contam para "x de y entregues". */
+export const obrigatorios = (c: Pick<Cliente, 'documentos'>) => (c.documentos ?? []).filter((d) => !ehOpcional(d));
+
+/**
+ * Benefício trocado: entra a lista do novo benefício, sem perder o que já foi entregue.
+ * Fica também o que a equipe adicionou à mão e o que já foi entregue, mesmo fora da lista nova.
+ * Sai só o que era da lista padrão antiga e ainda não tinha sido entregue.
+ */
+export function trocarBeneficio(
+  atuais: DocumentoDossie[], antigo: Beneficio | undefined, novo: Beneficio | undefined, novoId: () => string,
+): DocumentoDossie[] {
+  const chave = (nome: string) => nome.trim().toLowerCase();
+  const padraoAntigo = new Set((antigo ? BENEFICIOS[antigo].documentos : []).map(chave));
+  const porNome = new Map(atuais.map((d) => [chave(d.nome), d]));
+  const lista = documentosPadrao(novo, novoId).map((d) => {
+    const ja = porNome.get(chave(d.nome));
+    return ja ? { ...ja } : d;
+  });
+  const naLista = new Set(lista.map((d) => chave(d.nome)));
+  const mantidos = atuais.filter((d) => !naLista.has(chave(d.nome)) && (d.entregue || !padraoAntigo.has(chave(d.nome))));
+  return [...lista, ...mantidos];
+}
 
 const IDADE_URBANA: Record<Sexo, number> = { F: 62, M: 65 };
 
@@ -113,6 +148,8 @@ export function dossieTexto(b: Banco, c: Cliente, referencia: DataISO): string {
 
   const faltam = pendentes(c);
   if (faltam.length) linhas.push('', 'DOCUMENTOS QUE ESTÃO FALTANDO:', ...faltam.map((d) => `${d.nome};`));
+  const seTiver = (c.documentos ?? []).filter((d) => !d.entregue && ehOpcional(d));
+  if (seTiver.length) linhas.push('', 'TRAZER TAMBÉM, SE TIVER OU SE FOR O CASO:', ...seTiver.map((d) => `${d.nome};`));
   return linhas.join('\n');
 }
 
@@ -139,6 +176,6 @@ ${linha('Corretor', nomeCorretor(b, c.corretorId))}
 ${analise && analise.situacao !== 'sem-requisito' ? `<p><b>(${formatar(referencia)}) OBS:</b> ${e(analise.texto)}</p>` : ''}
 ${anotacoes.map((a) => `<p><b>(${formatar(a.data)}) OBS:</b> ${e(a.texto)}</p>`).join('\n')}
 ${c.obs ? `<p><b>Observações gerais:</b> ${e(c.obs)}</p>` : ''}
-${docs.length ? `<h2>Documentos</h2><table class="qualificacao">${docs.map((d) => `<tr><td>${e(d.nome)}</td><td style="width:22%;text-align:center">${d.entregue ? 'Entregue' : '<b>FALTANDO</b>'}</td></tr>`).join('')}</table>` : ''}
+${docs.length ? `<h2>Documentos</h2><table class="qualificacao">${docs.map((d) => `<tr><td>${e(d.nome)}</td><td style="width:22%;text-align:center">${d.entregue ? 'Entregue' : ehOpcional(d) ? 'Se tiver' : '<b>FALTANDO</b>'}</td></tr>`).join('')}</table>` : ''}
 <p class="local-data" style="text-align:right">Emitido em ${formatar(referencia)}.</p>`;
 }
