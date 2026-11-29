@@ -12,10 +12,9 @@ import {
   CAMPOS, campoConhecido, dadosDoModelo, ehConcordancia, ErroModelo, gerarDocx, lerMarcadores, ModeloWord, nomeArquivo, perguntas,
 } from '../lib/modelosWord';
 import {
-  apagarArquivoModelo, baixarArquivoModelo, baixarNoComputador, caminhoDoModelo, deBase64Arquivo, emBase64, salvarArquivoModelo,
+  apagarArquivoModelo, baixarArquivoModelo, baixarNoComputador, caminhoDoModelo, caminhoNoDossie, deBase64Arquivo, emBase64,
+  salvarArquivo, salvarArquivoModelo, TIPO_DOCX,
 } from '../arquivosModelos';
-
-const TIPO_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const rotuloPergunta = (m: string) => m.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const mensagemDeErro = (e: unknown) =>
   e instanceof ErroModelo ? [e.message, ...e.detalhes].join(' · ') : String((e as Error)?.message || e);
@@ -135,6 +134,8 @@ function Gerar({ b, m }: { b: Banco; m: ModeloWord }) {
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<'' | 'docx' | 'pdf'>('');
   const [erro, setErro] = useState('');
+  const [guardar, setGuardar] = useState(true);
+  const [guardado, setGuardado] = useState('');
 
   const cliente = b.clientes.find((c) => c.id === clienteId);
   const processos = b.processos.filter((p) => p.clienteId === clienteId);
@@ -154,17 +155,38 @@ function Gerar({ b, m }: { b: Banco; m: ModeloWord }) {
   });
   const faltando = vazios.filter((c) => !dados[c.chave]);
 
+  /** Guarda o arquivo gerado na pasta do cliente (dossiê). */
+  const guardarNoDossie = async (conteudo: Uint8Array, ext: 'docx' | 'pdf', tipo: string) => {
+    if (!cliente) return;
+    const id = novoId();
+    const caminho = caminhoNoDossie(cliente.id, id, ext);
+    await salvarArquivo('documentos', caminho, conteudo, tipo);
+    alterar((db) => {
+      const c = db.clientes.find((x) => x.id === cliente.id);
+      if (!c) return;
+      (c.arquivos ||= []).push({
+        id, nome: nomeArquivo(m.nome, cliente.nome, ext), tipo, tamanho: conteudo.length, arquivo: caminho,
+        origem: 'modelo', modelo: m.nome, criadoEm: new Date().toISOString(), criadoPor: usuarioAtual(db)?.nome,
+      });
+    });
+    setGuardado(`Guardado na pasta de ${cliente.nome} (dossiê do cliente).`);
+  };
+
   const gerar = async (formato: 'docx' | 'pdf') => {
     setErro('');
+    setGuardado('');
     setOcupado(formato);
     try {
       const original = await baixarArquivoModelo(m.arquivo);
       const docx = gerarDocx(original, dados, respostas, cliente?.sexo);
       if (formato === 'docx') {
         baixarNoComputador(docx, nomeArquivo(m.nome, cliente?.nome), TIPO_DOCX);
+        if (guardar) await guardarNoDossie(docx, 'docx', TIPO_DOCX);
       } else {
         const r = await api<{ pdf: string }>('documentos/pdf', { method: 'POST', body: JSON.stringify({ arquivo: emBase64(docx) }) });
-        baixarNoComputador(deBase64Arquivo(r.pdf), nomeArquivo(m.nome, cliente?.nome, 'pdf'), 'application/pdf');
+        const pdf = deBase64Arquivo(r.pdf);
+        baixarNoComputador(pdf, nomeArquivo(m.nome, cliente?.nome, 'pdf'), 'application/pdf');
+        if (guardar) await guardarNoDossie(pdf, 'pdf', 'application/pdf');
       }
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -209,6 +231,10 @@ function Gerar({ b, m }: { b: Banco; m: ModeloWord }) {
         </div>
       </div>
       {erro && <div className="erro mt">{erro}</div>}
+      {guardado && <div className="aviso mt">{guardado}</div>}
+      <label className="check mt" style={{ fontSize: 13 }}>
+        <input type="checkbox" checked={guardar} onChange={(e) => setGuardar(e.target.checked)} /> Guardar uma cópia na pasta do cliente (dossiê)
+      </label>
       <div className="flex mt" style={{ gap: 8 }}>
         <button className="btn primario" disabled={!cliente || !!ocupado} onClick={() => gerar('docx')}>{ocupado === 'docx' ? 'Gerando…' : 'Baixar Word'}</button>
         <button className="btn" disabled={!cliente || !!ocupado} onClick={() => gerar('pdf')}>{ocupado === 'pdf' ? 'Convertendo…' : 'Baixar PDF'}</button>

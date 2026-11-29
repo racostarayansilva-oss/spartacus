@@ -1,46 +1,54 @@
-// Arquivos .docx dos modelos do escritório.
-// Na nuvem: Supabase Storage, balde privado "modelos", pasta do escritório (<escritorio>/<id>.docx);
-// o banco só deixa cada escritório ler e gravar a própria pasta. No modo de testes: no navegador.
+// Arquivos do escritório no Supabase Storage (balde privado, pasta do escritório: <escritorio>/...).
+//   modelos:    modelos Word do robô gerador  (<escritorio>/<id>.docx)
+//   documentos: pasta de cada cliente no dossiê (<escritorio>/<cliente>/<id>.<ext>)
+// O banco só deixa cada escritório ler e gravar a própria pasta. No modo de testes: no navegador.
 import { escritorioAtualId, supabase } from './nuvem';
 
-const BALDE = 'modelos';
-const LOCAL = 'spartacus:modelo:';
+export type Balde = 'modelos' | 'documentos';
+const LOCAL = 'spartacus:arquivo:';
 
+export const TIPO_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const caminhoDoModelo = (id: string) => `${escritorioAtualId() || 'local'}/${id}.docx`;
+export const caminhoNoDossie = (clienteId: string, id: string, ext: string) => `${escritorioAtualId() || 'local'}/${clienteId}/${id}.${ext}`;
 
 const base64 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const deBase64 = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
-export async function salvarArquivoModelo(caminho: string, conteudo: Uint8Array): Promise<void> {
+export async function salvarArquivo(balde: Balde, caminho: string, conteudo: Uint8Array, tipo: string): Promise<void> {
   if (!supabase) {
-    try { localStorage.setItem(LOCAL + caminho, base64(conteudo)); } catch { throw new Error('Sem espaço no navegador para guardar o modelo (modo de testes).'); }
+    try { localStorage.setItem(LOCAL + balde + ':' + caminho, base64(conteudo)); } catch { throw new Error('Sem espaço no navegador para guardar o arquivo (modo de testes).'); }
     return;
   }
-  const { error } = await supabase.storage.from(BALDE).upload(caminho, new Blob([conteudo as BlobPart]), {
-    upsert: true, contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  });
+  const { error } = await supabase.storage.from(balde).upload(caminho, new Blob([conteudo as BlobPart], { type: tipo }), { upsert: true, contentType: tipo });
   if (error) throw new Error(/bucket|not found/i.test(error.message)
-    ? 'O armazenamento de modelos não está ligado no banco. Rode de novo o supabase/schema.sql no Supabase.'
-    : `Não foi possível guardar o modelo: ${error.message}`);
+    ? 'O armazenamento de arquivos não está ligado no banco. Rode de novo o supabase/schema.sql no Supabase.'
+    : /mime|type/i.test(error.message) ? 'Tipo de arquivo não aceito. Envie PDF, Word (.docx), JPG ou PNG.'
+    : /size|large/i.test(error.message) ? 'Arquivo grande demais (máx. 10 MB).'
+    : `Não foi possível guardar o arquivo: ${error.message}`);
 }
 
-export async function baixarArquivoModelo(caminho: string): Promise<Uint8Array> {
+export async function baixarArquivo(balde: Balde, caminho: string): Promise<Uint8Array> {
   if (!supabase) {
-    const t = localStorage.getItem(LOCAL + caminho);
-    if (!t) throw new Error('Arquivo do modelo não encontrado neste navegador.');
+    const t = localStorage.getItem(LOCAL + balde + ':' + caminho);
+    if (!t) throw new Error('Arquivo não encontrado neste navegador.');
     return deBase64(t);
   }
-  const { data, error } = await supabase.storage.from(BALDE).download(caminho);
-  if (error || !data) throw new Error(`Não foi possível abrir o modelo: ${error?.message || 'arquivo não encontrado'}`);
+  const { data, error } = await supabase.storage.from(balde).download(caminho);
+  if (error || !data) throw new Error(`Não foi possível abrir o arquivo: ${error?.message || 'não encontrado'}`);
   return new Uint8Array(await data.arrayBuffer());
 }
 
-export async function apagarArquivoModelo(caminho: string): Promise<void> {
-  if (!supabase) { localStorage.removeItem(LOCAL + caminho); return; }
-  await supabase.storage.from(BALDE).remove([caminho]);
+export async function apagarArquivo(balde: Balde, caminho: string): Promise<void> {
+  if (!supabase) { localStorage.removeItem(LOCAL + balde + ':' + caminho); return; }
+  await supabase.storage.from(balde).remove([caminho]);
 }
 
-/** Baixa um arquivo gerado no computador de quem está usando. */
+// Modelos Word (atalhos)
+export const salvarArquivoModelo = (caminho: string, conteudo: Uint8Array) => salvarArquivo('modelos', caminho, conteudo, TIPO_DOCX);
+export const baixarArquivoModelo = (caminho: string) => baixarArquivo('modelos', caminho);
+export const apagarArquivoModelo = (caminho: string) => apagarArquivo('modelos', caminho);
+
+/** Baixa um arquivo no computador de quem está usando. */
 export function baixarNoComputador(conteudo: Uint8Array, nome: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([conteudo as BlobPart], { type: tipo }));
   const a = document.createElement('a');

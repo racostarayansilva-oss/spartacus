@@ -4,11 +4,12 @@ import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { atender } from './rotas.js';
-import { env } from './http.js';
+import { env, ErroApi } from './http.js';
 import { iniciarMonitor } from './monitor/agendador.js';
 import { atenderMonitor } from './monitor/rotas.js';
 import { ipDoCliente, Limitador, regrasDoCaminho } from './limite.js';
 import { ehSitePublico, robots, sitemap } from './seo.js';
+import { contratar, webhookAsaas } from './integracoes/asaas.js';
 
 const limitador = new Limitador();
 setInterval(() => limitador.limpar(), 5 * 60_000).unref();
@@ -101,6 +102,19 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return json(res, e.status || 400, { erro: e.message });
   }
   const caminho = url.pathname.replace(/^\/api\/?/, '');
+  // Contratação pelo site e avisos do Asaas: precisam do IP e do cabeçalho do token, por isso ficam aqui
+  if (req.method === 'POST' && (caminho === 'contratar' || caminho === 'asaas/webhook')) {
+    try {
+      const r = caminho === 'contratar'
+        ? await contratar(corpo || {}, ip)
+        : await webhookAsaas(String(req.headers['asaas-access-token'] || ''), corpo);
+      return json(res, 200, r);
+    } catch (e: any) {
+      if (e instanceof ErroApi) return json(res, e.status, { erro: e.message });
+      console.error(`[${caminho}]`, e);
+      return json(res, 500, { erro: caminho === 'contratar' ? 'Não foi possível concluir a contratação agora. Tente de novo em instantes.' : 'Erro interno' });
+    }
+  }
   const monitor = await atenderMonitor(req.method || 'GET', caminho, String(req.headers['authorization'] || ''), corpo);
   if (monitor) return json(res, monitor.status, monitor.body);
   const r = await atender({

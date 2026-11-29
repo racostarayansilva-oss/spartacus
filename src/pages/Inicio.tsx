@@ -6,7 +6,19 @@ import { nomeExibido, PRODUTO, SLOGAN, useMarca } from '../marca';
 import { Capacete, Icone, LogoSpartacus } from '../components/icones';
 import { formatarComSemana, hoje } from '../lib/datas';
 import { prazoJudicial } from '../lib/prazos';
-import { PLANOS, RECURSOS, recursosDoPlano } from '../lib/planos';
+import { PLANOS, RECURSOS, recursosDoPlano, type PlanoId } from '../lib/planos';
+import { EMPRESA } from '../lib/empresa';
+
+const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Preços e se dá para contratar pelo site (servidor próprio com Asaas configurado). */
+function usePrecos() {
+  const [d, setD] = useState<{ precos: Partial<Record<PlanoId, number | null>>; contratacao: boolean }>({ precos: {}, contratacao: false });
+  useEffect(() => {
+    fetch('/api/planos/precos').then((r) => (r.ok ? r.json() : null)).then((x) => x && setD(x)).catch(() => {});
+  }, []);
+  return d;
+}
 import '../inicio.css';
 
 const FLUXO: { n: string; titulo: string; texto: string }[] = [
@@ -96,6 +108,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
   const nome = escritorio ? nomeExibido(marca) : PRODUTO;
   const rotulo = logado ? `Abrir o ${escritorio ? 'sistema' : PRODUTO}` : 'Entrar';
   const ano = hoje().slice(0, 4);
+  const { precos, contratacao } = usePrecos();
 
   return (
     <div className="pub">
@@ -203,11 +216,17 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
                         {itens.map((t) => <li key={t}>{t}</li>)}
                         {p.usuarios === null && <li>Equipe do tamanho que o escritório precisar</li>}
                       </ul>
+                      <div className="pub-plano-preco">
+                        {precos[p.id] ? <p><b>{moeda(precos[p.id]!)}</b><span>/mês</span></p> : <p className="pub-plano-consulta">Sob consulta</p>}
+                        {precos[p.id] && contratacao
+                          ? <Link to={`/contratar?plano=${p.id}`} className="pub-btn pub-btn-primario">Contratar</Link>
+                          : EMPRESA.emailContato && <a href={`mailto:${EMPRESA.emailContato}?subject=${encodeURIComponent(`Plano ${p.nome} - ${PRODUTO}`)}`} className="pub-btn pub-btn-contorno">Fale conosco</a>}
+                      </div>
                     </article>
                   );
                 })}
               </div>
-              <p className="pub-planos-nota">O plano é definido na contratação e só a equipe Spartacus altera. Todos os planos têm os dados isolados por escritório e a marca do próprio escritório.</p>
+              <p className="pub-planos-nota">Assinatura mensal, sem fidelidade: Pix, boleto ou cartão. Para mudar de plano, fale com a equipe Spartacus. Todos os planos têm os dados isolados por escritório e a marca do próprio escritório.</p>
             </div>
           </section>
         )}

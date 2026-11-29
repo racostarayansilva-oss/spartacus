@@ -553,6 +553,73 @@ create table if not exists public.integracoes_crm (
 alter table integracoes_crm enable row level security;
 
 -- 8. Permissões da API --------------------------------------------------------------------------
+-- 8b. Contratação pelo site (Asaas) ---------------------------------------------------------------
+-- Quem contrata preenche o formulário público; o servidor cria o cliente e a assinatura no Asaas e guarda
+-- aqui. Quando o Asaas avisa o pagamento (webhook), o servidor chama contratacao_ativar, que cria o
+-- escritório (situação ativo) e libera o e-mail do responsável como administrador.
+-- Só o servidor (chave secreta) grava; a equipe da plataforma lê.
+create table if not exists public.contratacoes (
+  id uuid primary key default gen_random_uuid(),
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  plano text not null check (plano in ('recruta', 'gladiador', 'general', 'imperador')),
+  valor numeric(10, 2) not null check (valor > 0),
+  escritorio_nome text not null,
+  slug text not null,
+  responsavel_nome text not null,
+  email text not null,
+  cpf_cnpj text not null,
+  telefone text,
+  aceite_termos_em timestamptz not null,
+  aceite_versao text,
+  ip text,
+  asaas_cliente text,
+  asaas_assinatura text unique,
+  fatura_url text,
+  situacao text not null default 'aguardando' check (situacao in ('aguardando', 'ativa', 'atrasada', 'cancelada')),
+  escritorio_id uuid references escritorios(id) on delete set null,
+  eventos jsonb not null default '[]'::jsonb
+);
+alter table contratacoes enable row level security;
+drop policy if exists contratacoes_plataforma on contratacoes;
+create policy contratacoes_plataforma on contratacoes for select to authenticated using (eh_plataforma());
+
+create or replace function public.contratacao_ativar(p_id uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  c contratacoes%rowtype;
+  eid uuid;
+  s text;
+  n int := 1;
+begin
+  select * into c from contratacoes where id = p_id for update;
+  if not found then raise exception 'Contratação não encontrada.'; end if;
+  -- Já tem escritório (pagamento de renovação ou volta depois de atraso): só garante plano e situação
+  if c.escritorio_id is not null then
+    update escritorios set situacao = 'ativo', plano = c.plano where id = c.escritorio_id and situacao <> 'cancelado';
+    update contratacoes set situacao = 'ativa', atualizado_em = now() where id = p_id;
+    return c.escritorio_id;
+  end if;
+  -- Endereço livre: se alguém pegou o slug entre o formulário e o pagamento, usa slug-2, slug-3…
+  s := c.slug;
+  while exists (select 1 from escritorios where slug = s) loop
+    n := n + 1;
+    s := left(c.slug, 36) || '-' || n;
+  end loop;
+  insert into escritorios (slug, nome, marca, plano, situacao, implantacao)
+  values (s, c.escritorio_nome, jsonb_build_object('nome', c.escritorio_nome), c.plano, 'ativo',
+          jsonb_build_object('inicio', now(), 'origem', 'contratacao', 'contratacao', p_id))
+  returning id into eid;
+  insert into config (escritorio_id, id, dados) values (eid, 'escritorio', jsonb_build_object(
+    'nomeEscritorio', c.escritorio_nome, 'oabs', '[]'::jsonb, 'feriadosExtras', '[]'::jsonb));
+  insert into acessos_autorizados (escritorio_id, email, nome, papel)
+  values (eid, lower(trim(c.email)), c.responsavel_nome, 'advogado')
+  on conflict (escritorio_id, email) do nothing;
+  update contratacoes set escritorio_id = eid, slug = s, situacao = 'ativa', atualizado_em = now() where id = p_id;
+  return eid;
+end $$;
+revoke execute on function public.contratacao_ativar(uuid) from public, anon, authenticated;
+
 -- Projetos novos do Supabase não liberam mais as tabelas do schema public para a API sozinhos
 -- (sem isto aparece "permission denied for table perfis"). Quem decide o que cada pessoa vê continua
 -- sendo as regras de acesso (RLS), ligadas em TODAS as tabelas acima.
@@ -579,28 +646,39 @@ revoke all on table public.integracoes_crm from anon, authenticated;
 revoke execute on function public.usuarios_em_uso(uuid) from public, anon, authenticated;
 revoke execute on function public.conferir_limite_usuarios(uuid, text) from public, anon, authenticated;
 
--- 9. Modelos Word do robô gerador -----------------------------------------------------------------
--- Arquivos .docx no Supabase Storage, balde privado "modelos", uma pasta por escritório (<escritorio>/<id>.docx).
--- A equipe só lê e grava a pasta do próprio escritório. A lista dos modelos fica na config do escritório.
+-- 9. Arquivos do escritório (Supabase Storage) ---------------------------------------------------
+-- Baldes privados, uma pasta por escritório (o 1º nível do caminho é o id do escritório):
+--   modelos:    modelos Word do robô gerador     <escritorio>/<id>.docx
+--   documentos: pasta de cada cliente no dossiê  <escritorio>/<cliente>/<id>.<ext>
+-- A equipe só lê e grava a pasta do próprio escritório. A lista dos arquivos fica nos dados do escritório.
 -- (Fora do Supabase, sem o schema storage, este bloco não faz nada.)
-do $$ begin
-  if to_regclass('storage.buckets') is not null and to_regclass('storage.objects') is not null then
+do $$
+declare
+  b record;
+  regra text := $r$bucket_id = %L and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text$r$;
+begin
+  if to_regclass('storage.buckets') is null or to_regclass('storage.objects') is null then return; end if;
+  for b in select * from (values
+    ('modelos', array['application/vnd.openxmlformats-officedocument.wordprocessingml.document']),
+    ('documentos', array['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/pdf', 'image/jpeg', 'image/png'])
+  ) as t(id, tipos) loop
     insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-    values ('modelos', 'modelos', false, 10485760, array['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+    values (b.id, b.id, false, 10485760, b.tipos)
     on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
-
-    execute 'drop policy if exists modelos_equipe_ler on storage.objects';
-    execute 'drop policy if exists modelos_equipe_gravar on storage.objects';
-    execute 'drop policy if exists modelos_equipe_alterar on storage.objects';
-    execute 'drop policy if exists modelos_equipe_apagar on storage.objects';
-    execute $p$create policy modelos_equipe_ler on storage.objects for select to authenticated
-      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
-    execute $p$create policy modelos_equipe_gravar on storage.objects for insert to authenticated
-      with check (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
-    execute $p$create policy modelos_equipe_alterar on storage.objects for update to authenticated
-      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)
-      with check (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
-    execute $p$create policy modelos_equipe_apagar on storage.objects for delete to authenticated
-      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
+    execute format('drop policy if exists %I on storage.objects', b.id || '_equipe_ler');
+    execute format('drop policy if exists %I on storage.objects', b.id || '_equipe_gravar');
+    execute format('drop policy if exists %I on storage.objects', b.id || '_equipe_alterar');
+    execute format('drop policy if exists %I on storage.objects', b.id || '_equipe_apagar');
+    execute format('create policy %I on storage.objects for select to authenticated using (' || regra || ')', b.id || '_equipe_ler', b.id);
+    execute format('create policy %I on storage.objects for insert to authenticated with check (' || regra || ')', b.id || '_equipe_gravar', b.id);
+    execute format('create policy %I on storage.objects for update to authenticated using (' || regra || ') with check (' || regra || ')', b.id || '_equipe_alterar', b.id, b.id);
+    execute format('create policy %I on storage.objects for delete to authenticated using (' || regra || ')', b.id || '_equipe_apagar', b.id);
+  end loop;
+end $$;
+-- Contratação: só o servidor (chave secreta) grava e ativa; a plataforma só lê (regra acima).
+revoke insert, update, delete on table public.contratacoes from anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.contratacao_ativar(uuid) to service_role;
   end if;
 end $$;

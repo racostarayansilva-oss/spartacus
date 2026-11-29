@@ -11,7 +11,7 @@ import {
 import { Marca, MARCA_PADRAO, PRODUTO } from '../marca';
 import { MENU } from '../menu';
 import { PlanoId, planoValido, PLANOS as PLANOS_CATALOGO, rotasForaDoPlano } from '../lib/planos';
-import { atualizarEscritorio, criarEscritorio, EscritorioPlataforma, listarEscritorios, sair, useNuvem, UsoEscritorio } from '../nuvem';
+import { atualizarEscritorio, criarEscritorio, EscritorioPlataforma, listarEscritorios, sair, supabase, useNuvem, UsoEscritorio } from '../nuvem';
 
 const ROTULO_SITUACAO: Record<EscritorioPlataforma['situacao'], string> = {
   implantacao: 'Em implantação', ativo: 'Ativo', suspenso: 'Suspenso', cancelado: 'Cancelado',
@@ -310,6 +310,7 @@ export default function Plataforma({ sozinha = false }: { sozinha?: boolean }) {
             )}
         </div>
       </div>
+      <Contratacoes />
     </div>
   );
 
@@ -321,6 +322,57 @@ export default function Plataforma({ sozinha = false }: { sozinha?: boolean }) {
         <button className="btn pequeno" onClick={() => sair()}>Sair</button>
       </header>
       <main className="principal">{corpo}</main>
+    </div>
+  );
+}
+
+interface Contratacao {
+  id: string; criado_em: string; plano: string; valor: number; escritorio_nome: string; slug: string;
+  responsavel_nome: string; email: string; situacao: 'aguardando' | 'ativa' | 'atrasada' | 'cancelada';
+  fatura_url: string | null; escritorio_id: string | null; eventos: { evento: string; em: string }[];
+}
+const SITUACAO_CONTRATO: Record<Contratacao['situacao'], [string, string]> = {
+  aguardando: ['Aguardando pagamento', 'ambar'], ativa: ['Paga · ativa', 'verde'], atrasada: ['Pagamento atrasado', 'vermelho'], cancelada: ['Cancelada', ''],
+};
+
+/** Contratações feitas pelo site (Asaas). Só a equipe da plataforma lê; quem grava é o servidor. */
+function Contratacoes() {
+  const [lista, setLista] = useState<Contratacao[] | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.from('contratacoes').select('id,criado_em,plano,valor,escritorio_nome,slug,responsavel_nome,email,situacao,fatura_url,escritorio_id,eventos')
+      .order('criado_em', { ascending: false }).limit(100)
+      .then(({ data, error }) => {
+        if (error) setErro(/contratacoes/.test(error.message) ? 'Rode o supabase/schema.sql para ligar as contratações pelo site.' : error.message);
+        else setLista(data as Contratacao[]);
+      });
+  }, []);
+  if (!supabase || (lista && !lista.length && !erro)) return null;
+  return (
+    <div className="cartao secao tabela-wrap">
+      <div className="cartao-cab"><h3>Contratações pelo site</h3><span className="mudo">{lista?.length ?? 0}</span></div>
+      {erro ? <div className="aviso">{erro}</div> : !lista ? <p className="mudo">Carregando…</p> : (
+        <table>
+          <thead><tr><th>Data</th><th>Escritório</th><th>Plano</th><th>Responsável</th><th>Situação</th><th>Último aviso do Asaas</th></tr></thead>
+          <tbody>
+            {lista.map((c) => {
+              const [rotulo, cor] = SITUACAO_CONTRATO[c.situacao];
+              const ultimo = c.eventos?.[c.eventos.length - 1];
+              return (
+                <tr key={c.id}>
+                  <td className="num">{new Date(c.criado_em).toLocaleDateString('pt-BR')}</td>
+                  <td><b>{c.escritorio_nome}</b><div className="mudo mono">{c.slug}{DOMINIO_PLATAFORMA ? `.${DOMINIO_PLATAFORMA}` : ''}</div></td>
+                  <td>{PLANOS[planoValido(c.plano)]}<div className="mudo num">{Number(c.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês</div></td>
+                  <td>{c.responsavel_nome}<div className="mudo">{c.email}</div></td>
+                  <td><span className={`etiqueta ${cor}`}>{rotulo}</span>{c.fatura_url && c.situacao === 'aguardando' && <div><a href={c.fatura_url} target="_blank" rel="noreferrer">ver fatura</a></div>}</td>
+                  <td className="mudo">{ultimo ? `${ultimo.evento} · ${new Date(ultimo.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

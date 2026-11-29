@@ -8,7 +8,7 @@ export function ehSitePublico(host: string): boolean {
   return !!base && (h === base || h === `www.${base}`);
 }
 
-const PAGINAS_PUBLICAS = ['/', '/termos', '/privacidade'];
+const PAGINAS_PUBLICAS = ['/', '/contratar', '/termos', '/privacidade'];
 
 export function robots(publico: boolean, base: string): string {
   return publico

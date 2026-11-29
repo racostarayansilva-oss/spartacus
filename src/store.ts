@@ -33,6 +33,17 @@ export interface Cliente {
   anotacoes?: AnotacaoDossie[];
   /** Endereço criado pelo escritório para o cliente (cadastro no gov.br/Meu INSS); os e-mails chegam em "E-mails dos clientes". */
   emailGerado?: string;
+  /** Pasta do cliente no dossiê: documentos gerados pelo robô e arquivos enviados (o arquivo fica no armazenamento) */
+  arquivos?: ArquivoCliente[];
+}
+export interface ArquivoCliente {
+  id: string; nome: string; tipo: string; tamanho: number;
+  /** Caminho no balde "documentos": <escritorio>/<cliente>/<id>.<ext> */
+  arquivo: string;
+  origem: 'modelo' | 'envio';
+  /** Nome do modelo, quando gerado pelo robô */
+  modelo?: string;
+  criadoEm: string; criadoPor?: string;
 }
 /** E-mail que chegou no endereço gerado de um cliente (gravado pelo servidor). */
 export interface EmailRecebido {

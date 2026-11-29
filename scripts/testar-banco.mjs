@@ -176,5 +176,30 @@ await db.query(`update processos set dados = dados where escritorio_id = $1`, [e
 await db.exec('reset role');
 ok(nEsc === 2 && nCrm === 1 && !!idServ, 'chave secreta do servidor lê escritórios, CRM e grava e-mails');
 
-// Resumo da plataformaok((await como(PLAT, `select * from plataforma_resumo()`)).rows.length === 2, 'resumo da plataforma');
+// Resumo da plataforma
+ok((await como(PLAT, `select count(*)::int n from plataforma_resumo()`)).rows[0].n >= 2, 'resumo da plataforma');
+
+// Contratação pelo site (Asaas): só o servidor ativa; cria o escritório, libera o responsável e não duplica
+await db.exec('set role service_role');
+const ct = (await db.query(`insert into contratacoes (plano, valor, escritorio_nome, slug, responsavel_nome, email, cpf_cnpj, aceite_termos_em)
+  values ('gladiador', 199.9, 'Costa Advocacia', 'silva', 'Ana Costa', 'Ana@Costa.adv.br', '52998224725', now()) returning id`)).rows[0].id;
+const ea = (await db.query(`select contratacao_ativar($1) id`, [ct])).rows[0].id;
+const eb = (await db.query(`select contratacao_ativar($1) id`, [ct])).rows[0].id;
+const novo = (await db.query(`select slug, plano, situacao from escritorios where id = $1`, [ea])).rows[0];
+const lib = (await db.query(`select papel from acessos_autorizados where escritorio_id = $1 and email = 'ana@costa.adv.br'`, [ea])).rows[0];
+const sit = (await db.query(`select situacao, slug from contratacoes where id = $1`, [ct])).rows[0];
+await db.exec('reset role');
+ok(ea === eb && novo.slug === 'silva-2' && novo.plano === 'gladiador' && novo.situacao === 'ativo', 'pagamento cria o escritório uma vez só, com endereço livre (silva-2)');
+ok(lib?.papel === 'advogado' && sit.situacao === 'ativa' && sit.slug === 'silva-2', 'responsável liberado como administrador e contratação ativa');
+erro = '';
+try { await como(A, `select contratacao_ativar($1)`, [ct]); } catch (e) { erro = e.message; }
+ok(/permission denied/i.test(erro), 'usuário comum não ativa contratação');
+erro = '';
+try {
+  await como(PLAT, `insert into contratacoes (plano, valor, escritorio_nome, slug, responsavel_nome, email, cpf_cnpj, aceite_termos_em)
+    values ('recruta', 1, 'x', 'x', 'x', 'x', 'x', now())`);
+} catch (e) { erro = e.message; }
+ok(/permission denied|row-level/i.test(erro), 'nem a plataforma grava contratação pelo app (só o servidor)');
+ok((await como(PLAT, `select count(*)::int n from contratacoes`)).rows[0].n === 1, 'plataforma lê as contratações');
+ok((await como(A, `select count(*)::int n from contratacoes`)).rows[0].n === 0, 'escritório não vê contratações');
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

@@ -54,6 +54,22 @@ Tudo roda no servidor próprio (VPS), com o banco no Supabase. Depois disso, cad
 
 7. Anote em Project Settings → API: a URL, a chave pública (anon/publishable) e a chave secreta (sb_secret_…).
 
+## 1c. Contratação pelo site (Asaas)
+
+Quem contrata escolhe o plano em `spartacusadv.com.br/contratar`, paga a fatura do Asaas (Pix, boleto ou cartão) e, quando o pagamento entra, o escritório é criado sozinho (situação **ativo**) com o e-mail do responsável liberado como administrador. Ele entra em `slug.spartacusadv.com.br` → **Primeiro acesso? Criar senha**.
+
+1. Rode o `schema.sql` de novo (cria a tabela `contratacoes` e a função de ativação).
+2. Asaas → **Integrações → Chave de API**: gere a chave. Comece pelo **sandbox** (conta em sandbox.asaas.com) para testar sem dinheiro de verdade.
+3. Asaas → **Integrações → Webhooks → Adicionar**:
+   - URL: `https://app.spartacusadv.com.br/api/asaas/webhook`
+   - Token de autenticação: um segredo de 16+ caracteres (ex.: `openssl rand -hex 20` no console da VPS)
+   - Versão da API: v3 · Tipo de envio: sequencial · Eventos: **Cobranças** (todos)
+4. No `spartacus.env` da VPS: `ASAAS_API_KEY`, `ASAAS_AMBIENTE=sandbox`, `ASAAS_WEBHOOK_TOKEN` (o mesmo do passo 3) e os preços `PRECO_RECRUTA`… `PRECO_IMPERADOR` (ex.: `199,90`; vazio = “Sob consulta”). Depois `docker compose up -d --force-recreate`.
+5. Teste no sandbox: contrate um plano, pague a fatura pelo painel do sandbox (“Confirmar pagamento”) e confira em **Plataforma → Contratações pelo site** e na lista de escritórios.
+6. Para valer: troque a chave pela de produção, `ASAAS_AMBIENTE=producao`, e cadastre o webhook também na conta de produção.
+
+Atraso: o Asaas avisa e a contratação fica **Pagamento atrasado** na Plataforma; a suspensão do escritório é feita pela equipe, na ficha dele (para não bloquear ninguém por um aviso perdido). Quando o pagamento entra, o escritório volta a **ativo** sozinho.
+
 ## 1a. Modelos Word do robô gerador
 
 Os modelos .docx de cada escritório ficam no **Supabase Storage**, balde privado `modelos` (uma pasta por escritório). O `schema.sql` cria o balde e as regras de acesso: basta rodá-lo de novo. Confira em Storage que o balde `modelos` aparece como **Private**.

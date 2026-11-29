@@ -29,3 +29,16 @@ export function mascararCpf(valor: string): string {
   if (c.length !== 11) return valor;
   return `${c.slice(0, 3)}.***.***-${c.slice(9)}`;
 }
+
+/** CNPJ com os dígitos verificadores certos (14 dígitos, sem todos iguais). */
+export function cnpjValido(valor: string): boolean {
+  const c = somenteDigitos(valor);
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const dv = (base: string) => {
+    const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const soma = [...base].reduce((s, d, i) => s + Number(d) * pesos[i], 0);
+    const r = soma % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return dv(c.slice(0, 12)) === Number(c[12]) && dv(c.slice(0, 13)) === Number(c[13]);
+}

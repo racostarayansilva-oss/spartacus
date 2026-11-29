@@ -314,3 +314,8 @@ tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: v
 .legal-rodape p { margin: 4px 0; }
 .pub-rodape-links { margin-top: 6px; font-size: 13px; }
 .pub-rodape-links a { color: inherit; }
+
+/* Pasta do cliente (dossiê) */
+.pasta-cliente li { align-items: center; }
+.link-arquivo { all: unset; cursor: pointer; color: var(--texto-forte); font-weight: 500; word-break: break-word; }
+.link-arquivo:hover { text-decoration: underline; }

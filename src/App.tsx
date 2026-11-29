@@ -3,6 +3,7 @@ import { aplicarMigracoes, migracoesPendentes } from './migracoes';
 import { NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import Inicio from './pages/Inicio';
 import { Privacidade, Termos } from './pages/Legal';
+import Contratar from './pages/Contratar';
 import { Capacete, Icone, LogoSpartacus } from './components/icones';
 import { alterar, MODO_NUVEM, useBanco, usuarioAtual } from './store';
 import { sair, useNuvem } from './nuvem';
@@ -42,6 +43,7 @@ export default function App() {
   // Termos e Privacidade: públicos, com ou sem login, em qualquer endereço
   if (pathname === '/termos') return <Termos />;
   if (pathname === '/privacidade') return <Privacidade />;
+  if (pathname === '/contratar') return <Contratar />;
   // Página inicial pública: em /inicio sempre (inclusive logado e no modo de testes)
   if (pathname === '/inicio') return <Inicio destinoEntrar="/" logado={!MODO_NUVEM || n.fase === 'pronto'} />;
   if (MODO_NUVEM) {

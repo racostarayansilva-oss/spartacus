@@ -16,6 +16,7 @@ import { camara, carf, stj, tcu, tst } from './integracoes/jurisprudencia.js';
 import { consultaCpfConfigurada, dadosPorCpf } from './integracoes/cpf.js';
 import { receberEmail } from './integracoes/email.js';
 import { docxParaPdf } from './integracoes/pdf.js';
+import { contratacaoConfigurada, precos } from './integracoes/asaas.js';
 import { cpfValido, mascararCpf, somenteDigitos } from '../src/lib/cpf.js';
 
 export interface Requisicao {
@@ -117,6 +118,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     const hoje = new Date().toISOString().slice(0, 10);
     return ok(await comunicacoesPorOab(r.query.oab, r.query.uf, r.query.inicio || hoje, r.query.fim || hoje));
   }, 'equipe'],
+  // Página de planos: preços e se dá para contratar pelo site (Asaas)
+  ['GET', /^planos\/precos$/, async () => ok({ precos: precos(), contratacao: contratacaoConfigurada() }), 'aberta'],
   // Robô gerador: o navegador preenche o modelo Word e o servidor só converte para PDF
   ['POST', /^documentos\/pdf$/, async (r) => ok(await docxParaPdf(r.corpo?.arquivo)), 'equipe'],
   ['GET', /^normas\/info$/, async () => ok(infoCatalogo()), 'equipe'],

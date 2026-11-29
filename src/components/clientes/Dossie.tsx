@@ -9,6 +9,7 @@ import { imprimirDocumento } from '../../lib/modelosEstilo';
 import { Icone } from '../icones';
 import { Topo, Vazio } from '../ui';
 import FormCliente from './FormCliente';
+import { PastaCliente } from './PastaCliente';
 import { dominioDosEmails, gerarEmailCliente } from '../../lib/emailCliente';
 import { DOMINIO_EMAILS } from '../../config';
 import { useMarca } from '../../marca';
@@ -241,6 +242,8 @@ export default function Dossie({ cliente: c, aoVoltar }: { cliente: Cliente; aoV
               <button className="btn" onClick={addDoc} disabled={!novoDoc.trim()}>Adicionar</button>
             </div>
           </div>
+
+          <PastaCliente c={c} />
 
           <EmailDoCliente c={c} />
 
