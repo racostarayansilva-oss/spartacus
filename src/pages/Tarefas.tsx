@@ -2,7 +2,7 @@
 // Pontos pela complexidade (1, 2, 3, 5, 8) contam para o responsável principal.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { alterar, Banco, nomeCliente, novoId, Tarefa, useBanco, usuarioAtual } from '../store';
+import { alterar, Banco, nomeCliente, novoId, Tarefa, useBanco } from '../store';
 import { diasEntre, hoje, somarDias } from '../lib/datas';
 import {
   atrasada, COLUNAS_QUADRO, ColunaQuadro, colunaDoQuadro, desempenho, envolvidos, filtrarTarefas, FiltroTarefas, inicioDoMes,
@@ -12,7 +12,6 @@ import { CORES_ETIQUETA } from '../lib/dadosIniciais';
 import { Icone } from '../components/icones';
 import { AbaTarefa, Avatares, CartaoTarefa, etiquetasDaTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
 import { ChipEtiqueta } from '../components/Etiquetas';
-import { ImportarLegis } from '../components/ImportarLegis';
 import { cortar, Paginacao, Segmentos, SoPlano, Stat, TagPlano, Topo, Vazio } from '../components/ui';
 
 type Aba = 'geral' | 'lista' | 'quadro' | 'desempenho' | 'config';
@@ -49,7 +48,6 @@ export default function Tarefas() {
     if (t) return { t, aba: 'detalhes' };
     return params.get('nova') === '1' ? { t: novaTarefa(b), aba: 'detalhes' } : null;
   });
-  const [importando, setImportando] = useState(false);
 
   useEffect(() => { try { localStorage.setItem(CHAVE_PESSOA, pessoa); } catch { /* sem armazenamento */ } }, [pessoa]);
 
@@ -70,10 +68,8 @@ export default function Tarefas() {
   return (
     <>
       <Topo titulo="Tarefas" subtitulo="Arraste os cartões entre as colunas. Pontos pela complexidade: 1, 2, 3, 5 ou 8.">
-        {usuarioAtual(b)?.papel === 'advogado' && <button className="btn" onClick={() => setImportando(true)}>Importar do Legis</button>}
         <button className="btn primario" onClick={() => abrir(novaTarefa(b))}>+ Nova tarefa</button>
       </Topo>
-      {importando && <ImportarLegis aoFechar={() => setImportando(false)} />}
 
       <div className="resumo-chips">
         <span className="chip-resumo" title="Concluídas neste mês"><Icone nome="feito" tamanho={18} /><b className="num">{r.finalizadas}</b> Finalizadas</span>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banco, nomeCliente, nomeCorretor, Processo, useBanco, usuarioAtual } from '../store';
+import { Banco, nomeCliente, nomeCorretor, Processo, useBanco } from '../store';
 import { faseAtual, ROTULO_TIPO, TipoProcesso } from '../lib/etapas';
 import { triagemGrupoFamiliar } from '../lib/triagem';
 import { formatar, hoje } from '../lib/datas';
@@ -9,7 +9,6 @@ import { partesDoAssunto } from '../lib/processos';
 
 import { cortar, Paginacao, Stat, Topo, Vazio } from '../components/ui';
 import { ImportarOab } from './ImportarOab';
-import { ImportarProcessosLegis } from '../components/ImportarProcessosLegis';
 import { baixarXlsx } from '../lib/xlsx';
 import { abaProcessos } from '../lib/exportarProcessos';
 import { AbaEtiquetas, ChipEtiqueta, etiquetasDoProcesso } from '../components/Etiquetas';
@@ -32,7 +31,6 @@ export default function Processos() {
   const etiquetaNaUrl = params.get('etiqueta');
   useEffect(() => { if (etiquetaNaUrl) { setEtiqueta(etiquetaNaUrl); setAba('processos'); } }, [etiquetaNaUrl]);
   const [importar, setImportar] = useState(false);
-  const [importarLegis, setImportarLegis] = useState(false);
   const [novo, setNovo] = useState(() => new URLSearchParams(window.location.search).get('novo') === '1');
   const nav = useNavigate();
   const importacoes = b.config.importacoes || [];
@@ -44,7 +42,6 @@ export default function Processos() {
     <>
       <Topo titulo="Processos e Casos" subtitulo="Judiciais (JEF, cível, trabalhista) e requerimentos administrativos do INSS numa base única.">
         <button className="btn" onClick={() => setImportar(true)}>Importar pela OAB</button>
-        {usuarioAtual(b)?.papel === 'advogado' && <button className="btn" onClick={() => setImportarLegis(true)}>Importar do Legis</button>}
         <button className="btn primario" onClick={() => setNovo(true)}>+ Novo processo</button>
       </Topo>
       <div className="abas" role="tablist">
@@ -68,7 +65,6 @@ export default function Processos() {
       {aba === 'etiquetas' && <AbaEtiquetas b={b} aoFiltrar={(id) => { setEtiqueta(id); setAba('processos'); }} />}
 
       {importar && <ImportarOab aoFechar={() => setImportar(false)} />}
-      {importarLegis && <ImportarProcessosLegis aoFechar={() => setImportarLegis(false)} />}
       {novo && <FormProcesso numeroInicial={params.get('numero') || undefined} aoFechar={() => setNovo(false)} aoSalvar={(id) => nav(`/processos/${id}`)} />}
     </>
   );

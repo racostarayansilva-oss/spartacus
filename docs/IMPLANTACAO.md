@@ -22,7 +22,6 @@ Para quem faz a implantação na equipe Spartacus. O mesmo roteiro aparece na **
 - Nome completo do escritório e um nome curto para a barra lateral.
 - Números de OAB com UF de todos os advogados (as intimações do DJEN são buscadas por eles).
 - E-mails e papéis da equipe.
-- Relatório de processos do sistema anterior (CSV do Legis, planilha) ou só as OABs.
 - Qualificação do advogado para procuração e contrato, telefone/e-mail do cabeçalho e comarca do foro.
 - Se quiserem domínio próprio: acesso ao DNS do domínio.
 
@@ -55,7 +54,6 @@ Entre no app do escritório como administrador (ou peça ao administrador) e, em
 Escolha um caminho em Processos:
 
 - **Pela OAB (DJEN)**: cria processos e clientes a partir das comunicações dos últimos meses. Gratuito.
-- **Relatório do Legis (CSV)** ou planilha: traz números, valores da causa e fases.
 - Depois: **Revisar fases** e atualizar pelo DataJud.
 
 ## 7. Documentos (25 min)
