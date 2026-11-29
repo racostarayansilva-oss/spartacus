@@ -32,7 +32,7 @@ export const RECURSOS: Record<Recurso, { nome: string; minimo: PlanoId; /** mód
   emails: { nome: 'E-mails dos clientes', minimo: 'gladiador', rota: '/emails' },
   ia: { nome: 'Resumo por IA', minimo: 'gladiador' },
   ditado: { nome: 'Ditado', minimo: 'gladiador', rota: '/ditado' },
-  cpf: { nome: 'Decisões por CPF', minimo: 'general', rota: '/cpf' },
+  cpf: { nome: 'Consulta por CPF', minimo: 'general', rota: '/cpf' },
   crm: { nome: 'CRM', minimo: 'general', rota: '/crm' },
   painelAvancado: { nome: 'Painel avançado (carga da equipe, placar, honorários sobre RPV)', minimo: 'general' },
   financeiroCompleto: { nome: 'Financeiro completo (contratos, fluxo de caixa, DRE, contas e repasses)', minimo: 'general' },

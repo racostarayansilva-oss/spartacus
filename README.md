@@ -22,7 +22,7 @@ Software jurídico **SaaS e white label** para escritórios de advocacia. Cada e
 | **Área de trabalho** | Barra do topo com busca global (cliente, CPF, nº do processo; atalho `/`) e botão **Novo**; indicadores do dia; **Meu dia / Equipe** (atrasados, hoje, próximos 7 dias: prazos, atividades, audiências); publicações novas; clientes recentes; ferramentas em cartões |
 | **Monitor** | DJEN (7h e 13h) e DataJud (6h, 12h e 18h) rodam para os escritórios ativos com o monitor no plano (Gladiador ou acima), cada um com as próprias OABs, avisos no sino e resumo no WhatsApp do escritório |
 
-Módulos: Clientes e dossiê, Processos (DataJud, fases, resumo por IA), Publicações (DJEN), Prazos e agenda, Atividades (quadro), Documentos (procuração, contrato, declarações), E-mails dos clientes, Painel, Produção, Financeiro, Normas (234 mil normas federais), Decisões por CPF, Ferramentas de PDF, Ditado, CRM, Diretório de senhas.
+Módulos: Clientes e dossiê, Processos (DataJud, fases, resumo por IA), Publicações (DJEN), Prazos e agenda, Atividades (quadro), Documentos (procuração, contrato, declarações), E-mails dos clientes, Painel, Produção, Financeiro, Normas (234 mil normas federais), Consulta por CPF, Ferramentas de PDF, Ditado, CRM, Diretório de senhas.
 
 ## Rodar no computador
 

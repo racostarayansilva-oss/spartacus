@@ -13,7 +13,7 @@ import { indiceNorma, senadoNorma, textoArtigo, textoCompleto } from './integrac
 import { buscarNoCatalogo, detalheNorma, infoCatalogo } from './integracoes/catalogoNormas.js';
 import type { TipoNorma } from '../src/lib/buscaNormas.js';
 import { camara, carf, stj, tcu, tst } from './integracoes/jurisprudencia.js';
-import { processosPorCpf, provedoresCpfConfigurados } from './integracoes/cpf.js';
+import { consultaCpfConfigurada, dadosPorCpf } from './integracoes/cpf.js';
 import { receberEmail } from './integracoes/email.js';
 import { docxParaPdf } from './integracoes/pdf.js';
 import { cpfValido, mascararCpf, somenteDigitos } from '../src/lib/cpf.js';
@@ -62,8 +62,9 @@ const rotaCpf: Handler = async (r, _p, sessao) => {
   if (!cpfValido(cpf)) throw new ErroApi(400, 'CPF inválido (dígitos verificadores não conferem).');
   await conferirAcessoCpf(sessao, cpf);
   try {
-    const res = await processosPorCpf(cpf, sessao?.nome || r.usuario || '');
-    await registrarLogCpf(sessao, cpf, `${res.processos.length} processo(s) via ${res.provedor}`);
+    const res = await dadosPorCpf(cpf);
+    // O log guarda só o que foi consultado e o resultado, nunca os dados pessoais devolvidos
+    await registrarLogCpf(sessao, cpf, `dados cadastrais via ${res.provedor}${res.nome ? '' : ' (sem nome)'}`);
     return ok(res);
   } catch (e: any) {
     await registrarLogCpf(sessao, cpf, 'erro: ' + (e?.message || e));
@@ -88,7 +89,7 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
       gemini: { configurado: geminiConfigurado() },
       deepseek: { configurado: deepseekConfigurado() },
       crm: { configurado: await crmConfiguradoNoEscritorio(sessao) },
-      cpf: { configurado: provedoresCpfConfigurados().length > 0 && env('CPF_CONSULTA_HABILITADA') === '1', provedores: provedoresCpfConfigurados() },
+      cpf: { configurado: consultaCpfConfigurada(), provedores: consultaCpfConfigurada() ? ['hydracpf'] : [] },
     }), 'administrador'],
   // Chamada pelo Email Worker do Cloudflare; a chave é conferida no banco (função receber_email)
   ['POST', /^email\/entrada$/, async (r) => ok(await receberEmail(r.corpo)), 'aberta'],

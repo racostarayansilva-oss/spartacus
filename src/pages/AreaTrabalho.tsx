@@ -39,7 +39,7 @@ const OUTRAS: Ferramenta[] = [
   { id: 'juntar', rota: '/ferramentas/juntar', titulo: 'Juntar PDFs', descricao: 'Junte vários PDFs e imagens em um único arquivo', icone: 'camadas' },
   { id: 'senhas', rota: '/senhas', titulo: 'Diretório de senhas', descricao: 'Acessos do escritório e dos clientes (só administradores)', icone: 'chave', admin: true },
   { id: 'normas', rota: '/normas', titulo: 'Normas', descricao: 'Legislação federal pesquisável e fichas do escritório', icone: 'normas' },
-  { id: 'cpf', rota: '/cpf', titulo: 'Decisões por CPF', descricao: 'Processos e decisões em que a pessoa é parte', icone: 'cpf' },
+  { id: 'cpf', rota: '/cpf', titulo: 'Consulta por CPF', descricao: 'Nome, nascimento e sexo do cliente para completar o cadastro', icone: 'cpf' },
   { id: 'ditado', rota: '/ditado', titulo: 'Ditado', descricao: 'Fale e ele transcreve; depois pode resumir', icone: 'speak' },
   { id: 'crm', rota: '/crm', titulo: 'CRM', descricao: 'Atendimento e contatos', icone: 'crm' },
 ];

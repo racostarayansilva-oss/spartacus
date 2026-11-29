@@ -15,7 +15,7 @@ import Tarefas from './pages/Tarefas';
 import Clientes from './pages/Clientes';
 import Financeiro from './pages/Financeiro';
 import Normas from './pages/Normas';
-import DecisoesCpf from './pages/DecisoesCpf';
+import ConsultaCpf from './pages/ConsultaCpf';
 import Integracoes from './pages/Integracoes';
 import Configuracoes from './pages/Configuracoes';
 import Crm from './pages/Crm';
@@ -183,7 +183,7 @@ function Aplicativo() {
               <Route path="/relatorios" element={<Navigate to="/producao?aba=mensal" replace />} />
               <Route path="/financeiro" element={<Financeiro />} />
               <Route path="/normas" element={<Normas />} />
-              <Route path="/cpf" element={<DecisoesCpf />} />
+              <Route path="/cpf" element={<ConsultaCpf />} />
               <Route path="/integracoes" element={administrador ? <Integracoes /> : <Navigate to="/" replace />} />
               <Route path="/emails" element={<EmailsClientes />} />
               <Route path="/senhas" element={administrador ? <DiretorioSenhas /> : <Navigate to="/" replace />} />

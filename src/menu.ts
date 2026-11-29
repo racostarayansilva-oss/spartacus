@@ -23,7 +23,7 @@ export const MENU: ItemMenu[] = [
   ['/tarefas', 'Atividades', 'tarefas', 'juridico'],
   ['/documentos', 'Documentos', 'documentos', 'juridico'],
   ['/normas', 'Normas', 'normas', 'juridico'],
-  ['/cpf', 'Decisões por CPF', 'cpf', 'juridico'],
+  ['/cpf', 'Consulta por CPF', 'cpf', 'juridico'],
   ['/ditado', 'Ditado', 'speak', 'juridico'],
   ['/painel', 'Painel', 'painel', 'gestao'],
   ['/producao', 'Produção', 'producao', 'gestao'],
