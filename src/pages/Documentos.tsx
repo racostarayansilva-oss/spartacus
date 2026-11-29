@@ -1,9 +1,10 @@
-// Hub dos documentos: escolhe entre Editor em branco, Robô Gerador e A partir de um modelo.
+// Hub dos documentos: Editor em branco, Robô Gerador (modelos prontos) e Modelos do escritório (Word com {{campos}}).
 import { useSearchParams } from 'react-router-dom';
 import { Topo } from '../components/ui';
 import { Icone } from '../components/icones';
 import RoboDocumentos from './RoboDocumentos';
 import DocumentoEmBranco from './DocumentoEmBranco';
+import ModelosWord from './ModelosWord';
 
 type Tela = 'inicio' | 'branco' | 'robo' | 'modelo';
 
@@ -14,7 +15,8 @@ export default function Documentos() {
   const setTela = (t: Tela) => setParams(t === 'inicio' ? {} : { tela: t });
 
   if (tela === 'branco') return <DocumentoEmBranco aoVoltar={() => setTela('inicio')} />;
-  if (tela === 'robo' || tela === 'modelo') return <RoboDocumentos aoVoltar={() => setTela('inicio')} />;
+  if (tela === 'robo') return <RoboDocumentos aoVoltar={() => setTela('inicio')} />;
+  if (tela === 'modelo') return <ModelosWord aoVoltar={() => setTela('inicio')} />;
 
   return (
     <>
@@ -37,8 +39,8 @@ export default function Documentos() {
         <button className="cartao-opcao" onClick={() => setTela('modelo')}>
           <div className="icone-caixa laranja"><Icone nome="normas" /></div>
           <div>
-            <h3>A partir de um modelo</h3>
-            <p>Comece de um modelo do escritório.</p>
+            <h3>Modelos do escritório (Word)</h3>
+            <p>Envie os modelos Word do escritório com as lacunas marcadas; o robô preenche e entrega em Word ou PDF.</p>
           </div>
         </button>
       </div>

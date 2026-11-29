@@ -54,6 +54,14 @@ Tudo roda no servidor próprio (VPS), com o banco no Supabase. Depois disso, cad
 
 7. Anote em Project Settings → API: a URL, a chave pública (anon/publishable) e a chave secreta (sb_secret_…).
 
+## 1a. Modelos Word do robô gerador
+
+Os modelos .docx de cada escritório ficam no **Supabase Storage**, balde privado `modelos` (uma pasta por escritório). O `schema.sql` cria o balde e as regras de acesso: basta rodá-lo de novo. Confira em Storage que o balde `modelos` aparece como **Private**.
+
+O PDF é feito pelo LibreOffice que vai dentro da imagem Docker da VPS (nada a configurar). Na Vercel não há LibreOffice: lá o robô entrega só o Word.
+
+Para o escritório: em **Documentos → Modelos do escritório**, a tela explica como marcar as lacunas no Word (`{{nome}}`, `{{cpf}}`, `{{der}}`…).
+
 ## 1b. E-mails dos clientes no Cloudflare (uma vez, para todos os escritórios)
 
 Cada cliente ganha um endereço como `maria.souza.k3f9.silva@clientes.spartacusadv.com.br` (o final, `silva`, é o endereço do escritório). Os códigos do gov.br e os avisos do Meu INSS chegam em **E-mails dos clientes**. Configura-se uma vez; escritório novo não precisa fazer nada.

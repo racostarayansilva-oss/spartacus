@@ -15,6 +15,7 @@ import type { TipoNorma } from '../src/lib/buscaNormas.js';
 import { camara, carf, stj, tcu, tst } from './integracoes/jurisprudencia.js';
 import { processosPorCpf, provedoresCpfConfigurados } from './integracoes/cpf.js';
 import { receberEmail } from './integracoes/email.js';
+import { docxParaPdf } from './integracoes/pdf.js';
 import { cpfValido, mascararCpf, somenteDigitos } from '../src/lib/cpf.js';
 
 export interface Requisicao {
@@ -115,6 +116,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     const hoje = new Date().toISOString().slice(0, 10);
     return ok(await comunicacoesPorOab(r.query.oab, r.query.uf, r.query.inicio || hoje, r.query.fim || hoje));
   }, 'equipe'],
+  // Robô gerador: o navegador preenche o modelo Word e o servidor só converte para PDF
+  ['POST', /^documentos\/pdf$/, async (r) => ok(await docxParaPdf(r.corpo?.arquivo)), 'equipe'],
   ['GET', /^normas\/info$/, async () => ok(infoCatalogo()), 'equipe'],
   ['GET', /^normas\/busca$/, async (r) =>
     ok(buscarNoCatalogo(r.query.q, { tipo: (r.query.tipo || '') as TipoNorma | '', desde: r.query.desde, ate: r.query.ate }, Math.max(1, Number(r.query.pagina) || 1))), 'equipe'],

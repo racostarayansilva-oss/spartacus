@@ -12,6 +12,9 @@ RUN npx vite build \
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000
+# Robô gerador: Word → PDF pelo LibreOffice. Fontes com as mesmas medidas de Times New Roman/Arial
+# (Liberation), Calibri (Carlito) e Cambria (Caladea), para o PDF sair com a paginação do Word.
+RUN apk add --no-cache libreoffice-writer font-liberation font-carlito font-caladea font-dejavu
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist

@@ -578,3 +578,29 @@ revoke all on table public.integracoes_crm from anon, authenticated;
 -- Funções internas do limite de usuários: listam e-mails, então ninguém chama direto.
 revoke execute on function public.usuarios_em_uso(uuid) from public, anon, authenticated;
 revoke execute on function public.conferir_limite_usuarios(uuid, text) from public, anon, authenticated;
+
+-- 9. Modelos Word do robô gerador -----------------------------------------------------------------
+-- Arquivos .docx no Supabase Storage, balde privado "modelos", uma pasta por escritório (<escritorio>/<id>.docx).
+-- A equipe só lê e grava a pasta do próprio escritório. A lista dos modelos fica na config do escritório.
+-- (Fora do Supabase, sem o schema storage, este bloco não faz nada.)
+do $$ begin
+  if to_regclass('storage.buckets') is not null and to_regclass('storage.objects') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('modelos', 'modelos', false, 10485760, array['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+    on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+    execute 'drop policy if exists modelos_equipe_ler on storage.objects';
+    execute 'drop policy if exists modelos_equipe_gravar on storage.objects';
+    execute 'drop policy if exists modelos_equipe_alterar on storage.objects';
+    execute 'drop policy if exists modelos_equipe_apagar on storage.objects';
+    execute $p$create policy modelos_equipe_ler on storage.objects for select to authenticated
+      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
+    execute $p$create policy modelos_equipe_gravar on storage.objects for insert to authenticated
+      with check (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
+    execute $p$create policy modelos_equipe_alterar on storage.objects for update to authenticated
+      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)
+      with check (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
+    execute $p$create policy modelos_equipe_apagar on storage.objects for delete to authenticated
+      using (bucket_id = 'modelos' and eh_equipe() and (storage.foldername(name))[1] = meu_escritorio()::text)$p$;
+  end if;
+end $$;

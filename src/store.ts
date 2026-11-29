@@ -7,6 +7,7 @@ import { EtapaRegistrada, TipoProcesso } from './lib/etapas.js';
 import { MembroFamilia, Sexo } from './lib/triagem.js';
 import { CategoriaMensagem } from './lib/whatsapp.js';
 import { Feriado } from './lib/prazos.js';
+import type { ModeloWord } from './lib/modelosWord.js';
 import { ETIQUETAS_TAREFA } from './lib/dadosIniciais.js';
 import { derivarNotificacoes, tarefasMudaramPessoas } from './lib/notificacoes.js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.js';
@@ -228,6 +229,8 @@ export interface Config {
   dominioEmails?: string;
   /** Dados do escritório nos documentos (procuração, contrato, declarações) */
   documentos?: { contato?: string; qualificacao?: string; foro?: string };
+  /** Modelos Word do escritório para o robô gerador (o arquivo fica no armazenamento) */
+  modelosWord?: ModeloWord[];
 }
 
 export interface Banco {

@@ -284,3 +284,16 @@ tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: v
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .checklist .etiqueta-opcional { margin-left: 8px; font-size: 11px; color: var(--texto-3); text-transform: uppercase; letter-spacing: 0.08em; }
 .leitura-prazo { background: var(--superficie-2); padding: 10px 14px; border-radius: var(--raio-md); font-size: 14px; }
+
+/* ---------- Robô gerador: modelos Word do escritório ---------- */
+.gerar-modelo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.lista-escolha { max-height: 200px; overflow-y: auto; margin-top: 6px; border-radius: var(--raio-md); background: var(--superficie-2); }
+.lista-escolha button { display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 8px 10px; cursor: pointer; color: inherit; font-size: 13px; }
+.lista-escolha button:hover { background: var(--superficie-3); }
+.lista-escolha button.ativo { background: var(--primario-suave); }
+.passos-modelo { margin: 6px 0 8px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.passos-modelo code, .tabela-marcadores .marcador { font-family: var(--fonte-mono, ui-monospace, monospace); font-size: 12.5px; }
+.tabela-marcadores { width: 100%; border-collapse: collapse; }
+.tabela-marcadores td { padding: 5px 6px; border-top: 1px solid var(--borda); vertical-align: top; font-size: 13.5px; }
+.tabela-marcadores .marcador { background: var(--superficie-2); border: 1px solid var(--borda); border-radius: var(--raio-sm); padding: 3px 6px; cursor: pointer; color: var(--texto); white-space: nowrap; }
+.tabela-marcadores .marcador:hover { border-color: var(--borda-forte); }
