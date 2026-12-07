@@ -28,6 +28,7 @@ export const MENU: ItemMenu[] = [
   ['/painel', 'Painel', 'painel', 'gestao'],
   ['/producao', 'Produção', 'producao', 'gestao'],
   ['/financeiro', 'Financeiro', 'financeiro', 'gestao'],
+  ['/automacoes', 'Automações', 'automacoes', 'sistema'],
   ['/integracoes', 'Integrações', 'integracoes', 'sistema'],
   ['/senhas', 'Diretório de senhas', 'chave', 'sistema'],
   ['/config', 'Configurações', 'config', 'sistema'],

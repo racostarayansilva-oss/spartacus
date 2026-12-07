@@ -8,6 +8,7 @@ import { hoje } from '../lib/datas';
 import { CLIENTE_A_IDENTIFICAR, normalizar } from '../lib/importacao';
 import { montarAssunto, partesDoAssunto } from '../lib/processos';
 import { Campo, Modal } from './ui';
+import { automacaoLigada, tarefasDoRoteiro } from '../lib/automacoes';
 
 const MAX_OPCOES = 100;
 
@@ -78,7 +79,15 @@ export function FormProcesso({ processo, numeroInicial, aoFechar, aoSalvar }: { 
       };
       const existente = db.processos.find((p) => p.id === id);
       if (existente) Object.assign(existente, dados);
-      else db.processos.push({ ...dados, id, etapas: [{ etapa: 'Entrada', data: hoje() }], grupoFamiliar: [] });
+      else {
+        const novo: Processo = { ...dados, id, etapas: [{ etapa: 'Entrada', data: hoje() }], grupoFamiliar: [] };
+        db.processos.push(novo);
+        // Automações: processo novo já nasce com as tarefas do roteiro do tipo de caso
+        if (automacaoLigada(db.config, 'roteiroAoCriarProcesso') && novo.responsavelId) {
+          const cli = db.clientes.find((c) => c.id === clienteId);
+          db.tarefas.push(...tarefasDoRoteiro(novo, cli?.beneficio, db.tarefas, { hoje: hoje(), agora: new Date().toISOString(), usuarioId: db.config.usuarioAtualId, nomeCliente: cli?.nome }));
+        }
+      }
     });
     aoFechar();
     aoSalvar?.(id);

@@ -6,6 +6,9 @@ import { extname, join, normalize, sep } from 'node:path';
 import { atender } from './rotas.js';
 import { env, ErroApi } from './http.js';
 import { iniciarMonitor } from './monitor/agendador.js';
+import { iniciarAutomacoes } from './automacoes/agendador.js';
+import { agendaIcs } from './automacoes/rotinas.js';
+import { bancoMonitorConfigurado } from './monitor/banco.js';
 import { atenderMonitor } from './monitor/rotas.js';
 import { ipDoCliente, Limitador, regrasDoCaminho } from './limite.js';
 import { ehSitePublico, robots, sitemap } from './seo.js';
@@ -22,6 +25,7 @@ const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json',
 };
 
@@ -102,6 +106,14 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return json(res, e.status || 400, { erro: e.message });
   }
   const caminho = url.pathname.replace(/^\/api\/?/, '');
+  // Agenda de cada pessoa em iCalendar (Google Agenda, Outlook, celular): o token do link é a senha
+  const ics = req.method === 'GET' && caminho.match(/^agenda\/([0-9a-f]{48,64})\.ics$/);
+  if (ics) {
+    const texto = bancoMonitorConfigurado() ? await agendaIcs(ics[1]).catch(() => null) : null;
+    if (!texto) return json(res, 404, { erro: 'Link da agenda inválido ou desativado.' });
+    res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=900', ...SEGURANCA });
+    return res.end(texto);
+  }
   // Contratação pelo site e avisos do Asaas: precisam do IP e do cabeçalho do token, por isso ficam aqui
   if (req.method === 'POST' && (caminho === 'contratar' || caminho === 'asaas/webhook')) {
     try {
@@ -138,7 +150,7 @@ function estatico(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (dentro && caminho !== '/' && existsSync(arquivo) && statSync(arquivo).isFile()) {
     const ext = extname(arquivo).toLowerCase();
     // Arquivos com hash no nome (pasta assets) nunca mudam: cache de 1 ano
-    const cache = caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
+    const cache = caminho.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : caminho === '/sw.js' ? 'no-cache' : 'public, max-age=300';
     res.writeHead(200, { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': cache, ...SEGURANCA });
     if (req.method === 'HEAD') return res.end();
     createReadStream(arquivo).pipe(res);
@@ -216,6 +228,7 @@ servidor.requestTimeout = 120_000;
 servidor.listen(PORTA, () => {
   console.log(`Spartacus no ar na porta ${PORTA} (site em ${PASTA})`);
   iniciarMonitor();
+  iniciarAutomacoes();
 });
 
 const encerrar = () => servidor.close(() => process.exit(0));

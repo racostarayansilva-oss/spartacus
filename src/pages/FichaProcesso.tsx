@@ -20,6 +20,7 @@ import { SeletorEtiquetas } from '../components/Etiquetas';
 import { AbaTarefa, CartaoTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
 import { ordenarParaQuadro } from '../lib/tarefas';
 import type { Tarefa } from '../store';
+import { ROTEIROS, tarefasDoRoteiro } from '../lib/automacoes';
 
 /** Tarefas ligadas ao processo: abertas primeiro (por prazo), depois as concluídas. */
 function TarefasDoProcesso({ p }: { p: Processo }) {
@@ -29,11 +30,26 @@ function TarefasDoProcesso({ p }: { p: Processo }) {
   const todas = b.tarefas.filter((t) => t.processoId === p.id);
   const abertas = todas.filter((t) => t.coluna !== 'concluido').sort(ordenarParaQuadro);
   const concluidas = todas.filter((t) => t.coluna === 'concluido').sort((x, y) => (y.concluidaEm || '').localeCompare(x.concluidaEm || ''));
+  // Roteiro do tipo de caso (benefício do cliente): cria só os passos que ainda não existem
+  const cliente = b.clientes.find((c) => c.id === p.clienteId);
+  const roteiro = ROTEIROS[cliente?.beneficio || 'outro'] || ROTEIROS.outro;
+  const opcoesRoteiro = { hoje: hoje(), agora: new Date().toISOString(), usuarioId: b.config.usuarioAtualId, nomeCliente: cliente?.nome };
+  const faltamPassos = tarefasDoRoteiro(p, cliente?.beneficio, b.tarefas, opcoesRoteiro).length;
+  const aplicarRoteiro = () => alterar((db) => {
+    db.tarefas.push(...tarefasDoRoteiro(p, cliente?.beneficio, db.tarefas, { ...opcoesRoteiro, agora: new Date().toISOString() }));
+  });
   return (
     <div className="cartao">
       <div className="cartao-cab">
         <h3>Tarefas do processo</h3>
-        <button className="btn primario pequeno" onClick={() => setAberta({ t: novaTarefa(b, { processoId: p.id }), aba: 'detalhes' })}>+ Nova tarefa</button>
+        <div className="flex">
+          {faltamPassos > 0 && (
+            <button className="btn pequeno" onClick={aplicarRoteiro} title={roteiro.passos.map((x, i) => `${i + 1}. ${x.titulo}`).join('\n')}>
+              Aplicar roteiro: {roteiro.nome} ({faltamPassos})
+            </button>
+          )}
+          <button className="btn primario pequeno" onClick={() => setAberta({ t: novaTarefa(b, { processoId: p.id }), aba: 'detalhes' })}>+ Nova tarefa</button>
+        </div>
       </div>
       {!abertas.length ? <Vazio>Nenhuma tarefa em aberto.</Vazio> : (
         <div className="grade g3" style={{ gap: 10 }}>

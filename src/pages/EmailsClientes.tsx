@@ -10,6 +10,8 @@ import { useMarca } from '../marca';
 import { tamanhoLegivel } from '../lib/pdf';
 import { Icone } from '../components/icones';
 import { Modal, Paginacao, Segmentos, Topo, Vazio } from '../components/ui';
+import { compromissoDoEmailInss, lerEmailInss, opcoesCalendarioDaConfig } from '../lib/automacoes';
+import { formatar, hoje } from '../lib/datas';
 
 export const dataHora = (iso: string) => {
   const d = new Date(iso);
@@ -19,6 +21,35 @@ const remetente = (de: string) => de.replace(/\s*<[^>]+>$/, '').replace(/^"|"$/g
 
 export function marcarLido(id: string, lido: boolean) {
   alterar((db) => { const e = db.emails.find((x) => x.id === id); if (e) e.lido = lido; });
+}
+
+/** Rótulo do e-mail do Meu INSS (o servidor grava em e.inss; sem servidor, a leitura é feita aqui). */
+const leituraInss = (e: EmailRecebido) => (e.inss ? { inss: true, rotulo: e.inss.rotulo } : lerEmailInss(e));
+
+/** E-mail do Meu INSS: mostra o que foi lido e cria o prazo ou compromisso (exigência, recurso, perícia). */
+function PrazoDoInss({ e, b }: { e: EmailRecebido; b: Banco }) {
+  const leitura = lerEmailInss(e);
+  if (!leitura.inss) return null;
+  const existente = b.compromissos.find((c) => c.id === `inss-${e.id}`);
+  const proc = b.processos.filter((p) => p.clienteId === e.clienteId).sort((x, y) => Number(!!y.responsavelId) - Number(!!x.responsavelId))[0];
+  const sugestao = compromissoDoEmailInss(e, leitura, {
+    nomeCliente: e.clienteId ? nomeCliente(b, e.clienteId) : undefined, responsavelId: proc?.responsavelId || b.config.usuarioAtualId,
+    opcoes: opcoesCalendarioDaConfig(b.config), hoje: hoje(), processoId: proc?.id ?? null,
+  });
+  const criar = () => sugestao && alterar((db) => { if (!db.compromissos.some((c) => c.id === sugestao.id)) db.compromissos.push(sugestao); });
+  return (
+    <div className="leitura-prazo" style={{ marginBottom: 12 }}>
+      <div><span className="etiqueta violeta">Meu INSS</span> <b>{leitura.rotulo}</b>{leitura.protocolo && <> · protocolo <span className="mono">{leitura.protocolo}</span></>}</div>
+      {existente
+        ? <div className="mudo" style={{ marginTop: 4 }}>Na agenda: {existente.titulo} — {formatar(existente.data)}{existente.status === 'concluido' ? ' (concluído)' : ''}.</div>
+        : sugestao
+          ? <div className="flex" style={{ marginTop: 8, gap: 10, alignItems: 'center' }}>
+              <span className="mudo">{sugestao.titulo} — {formatar(sugestao.data)}</span>
+              <button className="btn pequeno primario" onClick={criar}>Lançar na agenda</button>
+            </div>
+          : <div className="mudo" style={{ marginTop: 4 }}>Sem prazo a lançar (aviso informativo ou data já passada).</div>}
+    </div>
+  );
 }
 
 export function LeitorEmail({ email: e, b, aoFechar }: { email: EmailRecebido; b: Banco; aoFechar: () => void }) {
@@ -31,6 +62,7 @@ export function LeitorEmail({ email: e, b, aoFechar }: { email: EmailRecebido; b
         <div><dt>Cliente</dt><dd>{e.clienteId ? <Link to={`/clientes?cliente=${e.clienteId}`}>{nomeCliente(b, e.clienteId)}</Link> : <span className="sem-dado">Endereço sem cliente</span>}</dd></div>
         <div><dt>Recebido</dt><dd className="num">{dataHora(e.recebidoEm)}</dd></div>
       </dl>
+      <PrazoDoInss e={e} b={b} />
       {e.html && e.texto && (
         <div className="flex" style={{ margin: '4px 0 10px' }}>
           <Segmentos valor={verTexto ? 't' : 'h'} aoMudar={(v) => setVerTexto(v === 't')} opcoes={[['h', 'Formatado'], ['t', 'Só texto']]} />
@@ -119,7 +151,7 @@ export default function EmailsClientes() {
                     <tr key={e.id} className={`clicavel${e.lido ? '' : ' nao-lido'}`} onClick={() => abrir(e)} onKeyDown={(k) => k.key === 'Enter' && k.target === k.currentTarget && abrir(e)} tabIndex={0}>
                       <td><span className={`email-status${e.lido ? ' lido' : ''}`}>{e.lido ? 'Lido' : 'Não lido'}</span></td>
                       <td className="email-de">{remetente(e.de)}</td>
-                      <td className="email-assunto">{e.assunto}{!!e.anexos?.length && <Icone nome="clipe" tamanho={13} />}</td>
+                      <td className="email-assunto">{e.assunto}{!!e.anexos?.length && <Icone nome="clipe" tamanho={13} />}{leituraInss(e).inss && <> <span className="etiqueta violeta">{leituraInss(e).rotulo}</span></>}</td>
                       <td>
                         {e.clienteId ? <Link to={`/clientes?cliente=${e.clienteId}`} onClick={(k) => k.stopPropagation()}>{nomeCliente(b, e.clienteId)}</Link> : <span className="sem-dado">Sem cliente</span>}
                         <div className="cli-sub mono">{e.para}</div>

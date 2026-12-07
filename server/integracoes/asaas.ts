@@ -148,7 +148,7 @@ export async function webhookAsaas(token: string, corpo: any): Promise<{ recebid
   const evento = String(corpo?.event || '');
   const assinatura = String(corpo?.payment?.subscription || corpo?.subscription?.id || '');
   if (!assinatura || !/^[A-Za-z0-9_-]+$/.test(assinatura)) return { recebido: true };
-  const [c] = (await rest(`contratacoes?select=id,situacao,eventos&asaas_assinatura=eq.${assinatura}`)) || [];
+  const [c] = (await rest(`contratacoes?select=id,situacao,eventos,escritorio_id&asaas_assinatura=eq.${assinatura}`)) || [];
   if (!c) return { recebido: true };
 
   const registro = { evento, em: new Date().toISOString(), cobranca: corpo?.payment?.id, status: corpo?.payment?.status, valor: corpo?.payment?.value };
@@ -157,6 +157,17 @@ export async function webhookAsaas(token: string, corpo: any): Promise<{ recebid
   if (PAGO.has(evento)) {
     await rest('rpc/contratacao_ativar', { method: 'POST', body: JSON.stringify({ p_id: c.id }) });
     acao = 'ativado';
+  }
+  // A20: marca o início do atraso no escritório (a régua de avisos e o modo só leitura saem da rotina diária).
+  // O pagamento limpa tudo em contratacao_ativar.
+  if (ATRASO.has(evento) && c.escritorio_id) {
+    const [e] = (await rest(`escritorios?select=cobranca&id=eq.${c.escritorio_id}`)) || [];
+    if (e && !e.cobranca?.atrasoDesde) {
+      const vencimento = /^\d{4}-\d{2}-\d{2}$/.test(String(corpo?.payment?.dueDate || '')) ? corpo.payment.dueDate : hojeBrasil();
+      await rest(`escritorios?id=eq.${c.escritorio_id}`, {
+        method: 'PATCH', body: JSON.stringify({ cobranca: { atrasoDesde: vencimento, fatura: corpo?.payment?.invoiceUrl || null, avisos: [] } }),
+      });
+    }
   }
   const situacao = PAGO.has(evento) ? 'ativa' : ATRASO.has(evento) ? 'atrasada' : CANCELA.has(evento) ? 'cancelada' : undefined;
   if (situacao && situacao !== 'ativa') acao = situacao;

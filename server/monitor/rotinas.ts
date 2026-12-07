@@ -2,7 +2,8 @@
 // Camada 1 — DJEN: intimações novas pelas OABs do escritório e cadastro dos processos que faltam.
 // Camada 2 — DataJud: andamentos novos dos processos cadastrados, em lotes de até 50 por tribunal.
 import { randomUUID } from 'node:crypto';
-import type { Cliente, Intimacao, Processo } from '../../src/store.js';
+import type { Cliente, Compromisso, Intimacao, Processo, Tarefa } from '../../src/store.js';
+import { lancarIntimacaoAutomatica } from '../../src/lib/automacoes.js';
 import { aliasDataJud, cnjValido, parseCnj } from '../../src/lib/cnj.js';
 import { somarDias } from '../../src/lib/datas.js';
 import { aplicarComunicacoes, aplicarDataJud, Aviso, destinatarios, notificacaoDoAviso, RELEVANTE } from '../../src/lib/monitor.js';
@@ -64,13 +65,34 @@ export async function rodarDjen(esc: EscritorioMonitor, diasAtras = 2): Promise<
   const r = aplicarComunicacoes({ processos, clientes, intimacoesIds }, comunicacoes, novoId);
   await gravarColecao('clientes', esc.id, r.clientesNovos);
   await gravarColecao('processos', esc.id, [...r.processosNovos, ...r.processosAlterados]);
-  await gravarColecao('intimacoes', esc.id, r.intimacoes as Intimacao[]);
+  // A2: prazo claro (certeza alta) em processo com responsável já vai para a agenda e vira tarefa
+  const auto = await lancarAutomaticos(esc.id, config, [...processos, ...r.processosNovos], [...clientes, ...r.clientesNovos], r.intimacoes as Intimacao[]);
+  await gravarColecao('intimacoes', esc.id, auto.intimacoes);
   const mapa = new Map([...processos, ...r.processosNovos].map((p) => [p.id, p]));
   const aviso = await avisar(esc, r.avisos, mapa, `${r.intimacoes.length} intimação(ões) nova(s) no DJEN`);
   return {
     periodo: `${dataBr(inicio)} a ${dataBr(fim)}`, comunicacoes: comunicacoes.length, intimacoesNovas: r.intimacoes.length,
-    processosNovos: r.processosNovos.length, clientesNovos: r.clientesNovos.length, ...aviso,
+    processosNovos: r.processosNovos.length, clientesNovos: r.clientesNovos.length, prazosAutomaticos: auto.prazos, ...aviso,
   };
+}
+
+/** Aplica o prazo automático (A2) às intimações novas e grava prazos, tarefas e audiências. */
+async function lancarAutomaticos(eid: string, config: any, processos: Processo[], clientes: Cliente[], intimacoes: Intimacao[]) {
+  if (!intimacoes.length) return { intimacoes, prazos: 0 };
+  const [compromissos, tarefas] = await Promise.all([lerColecao<Compromisso>('compromissos', eid), lerColecao<Tarefa>('tarefas', eid)]);
+  const base = { config, processos, clientes, compromissos: [...compromissos], tarefas: [...tarefas] };
+  const hoje = hojeBrasil(), agora = new Date().toISOString();
+  const novosComp: Compromisso[] = [], novasTarefas: Tarefa[] = [];
+  const saida = intimacoes.map((i) => {
+    const l = lancarIntimacaoAutomatica(base, i, hoje, agora);
+    if (!l) return i;
+    for (const c of [l.prazo, l.evento]) if (c) { novosComp.push(c); base.compromissos.push(c); }
+    if (l.tarefa) { novasTarefas.push(l.tarefa); base.tarefas.push(l.tarefa); }
+    return l.intimacao;
+  });
+  await gravarColecao('compromissos', eid, novosComp);
+  await gravarColecao('tarefas', eid, novasTarefas);
+  return { intimacoes: saida, prazos: novosComp.filter((c) => c.origem === 'judicial').length };
 }
 
 export async function rodarDataJud(esc: EscritorioMonitor): Promise<Resumo> {

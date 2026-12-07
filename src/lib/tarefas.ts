@@ -8,8 +8,8 @@
 //   Fazendo:          em andamento (inclui as que estão em revisão)
 //   Concluídas hoje:  concluídas hoje (as mais antigas ficam na Lista e no Desempenho)
 
-import type { Tarefa } from '../store';
-import { DataISO, diasEntre, hoje as hojeLocal, iso, somarDias } from './datas';
+import type { Tarefa } from '../store.js';
+import { DataISO, diasEntre, hoje as hojeLocal, iso, somarDias } from './datas.js';
 
 export type ColunaQuadro = 'todas' | 'hoje' | 'proximos' | 'fazendo' | 'concluidas';
 

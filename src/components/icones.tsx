@@ -59,6 +59,7 @@ const caminhos: Record<string, JSX.Element> = {
   assinatura: <><path d="M3 17c3-6 5-9 6-9s-1 8 1 8 3-5 5-5-1 4 1 4 3-2 4-2" /><path d="M3 21h18" /></>,
   'quebra-pagina': <><path d="M6 3v5h12V3M6 21v-5h12v5" /><path d="M3 12h3M9 12h2M13 12h2M18 12h3" /></>,
   calendario: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" /></>,
+  automacoes: <><path d="M13 3L5 13.5h6L10 21l8-10.5h-6Z" /></>,
   integracoes: <><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0Z" /><path d="M12 16v5" /></>,
   // Quadro de tarefas
   feito: <><path d="M3 13l4 4L17 7" /><path d="M11 15l2 2 8-10" /></>,

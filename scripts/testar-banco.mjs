@@ -202,4 +202,38 @@ try {
 ok(/permission denied|row-level/i.test(erro), 'nem a plataforma grava contratação pelo app (só o servidor)');
 ok((await como(PLAT, `select count(*)::int n from contratacoes`)).rows[0].n === 1, 'plataforma lê as contratações');
 ok((await como(A, `select count(*)::int n from contratacoes`)).rows[0].n === 0, 'escritório não vê contratações');
+
+// Mensalidade em atraso (A20): só leitura bloqueia gravação, mas não a leitura; o pagamento libera
+await db.exec('set role service_role');
+await db.query(`update escritorios set somente_leitura = true, cobranca = '{"atrasoDesde":"2026-12-01"}' where id = $1`, [e1]);
+await db.exec('reset role');
+ok((await como(A, `select count(*)::int n from processos`)).rows[0].n === 2, 'só leitura: a equipe continua lendo');
+erro = '';
+try { await como(A, `insert into processos (id, dados) values ('p9', '{}')`); } catch (e) { erro = e.message; }
+ok(/row-level/i.test(erro), 'só leitura: não grava processo novo');
+const alterou = (await como(A, `update processos set dados = '{"x":1}' where id = 'p1' returning id`)).rows.length;
+ok(alterou === 0, 'só leitura: não altera');
+erro = '';
+try { await como(A, `update escritorios set somente_leitura = false where id = $1`, [e1]); } catch (e) { erro = e.message; }
+ok((await db.query(`select somente_leitura from escritorios where id = $1`, [e1])).rows[0].somente_leitura === true, 'o escritório não tira o próprio bloqueio');
+await como(B, `insert into processos (id, dados) values ('pb2', '{}')`);
+ok(true, 'outro escritório em dia grava normalmente');
+await db.exec('set role service_role');
+const ctB = (await db.query(`insert into contratacoes (plano, valor, escritorio_nome, slug, responsavel_nome, email, cpf_cnpj, aceite_termos_em, escritorio_id)
+  values ('gladiador', 199.9, 'Silva', 'silva', 'Ana', 'ana@silva.com', '52998224725', now(), $1) returning id`, [e1])).rows[0].id;
+await db.query(`select contratacao_ativar($1)`, [ctB]);
+const depois = (await db.query(`select somente_leitura, cobranca from escritorios where id = $1`, [e1])).rows[0];
+await db.exec('reset role');
+ok(depois.somente_leitura === false && !depois.cobranca.atrasoDesde, 'pagamento tira o modo só leitura e limpa o atraso');
+await como(A, `insert into processos (id, dados) values ('p9', '{}')`);
+ok(true, 'depois de pagar, grava de novo');
+
+// Agenda em iCalendar (A15): cada um gera e vê só o próprio link
+const tokA = (await como(A, `insert into agenda_links default values returning token`)).rows[0].token;
+ok(/^[0-9a-f]{64}$/.test(tokA), 'link da agenda com token de 64 caracteres');
+ok((await como(B, `select count(*)::int n from agenda_links`)).rows[0].n === 0, 'ninguém vê o link de outra pessoa');
+erro = '';
+try { await como(B, `insert into agenda_links (escritorio_id, auth_id) values ($1, $2)`, [e1, A]); } catch (e) { erro = e.message; }
+ok(/row-level/i.test(erro), 'não cria link em nome de outra pessoa');
+
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

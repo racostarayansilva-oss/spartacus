@@ -9,6 +9,7 @@ import { api } from '../api';
 import { analisarPublicacao, idIntimacaoDjen, intimacaoDaComunicacao } from '../lib/intimacoes';
 import { Campo, Segmentos, Topo, Vazio } from '../components/ui';
 import { MonitorAutomatico } from '../components/MonitorAutomatico';
+import { automacaoLigada, lancarIntimacaoAutomatica } from '../lib/automacoes';
 
 export function opcoesCalendario(b: Banco) {
   // Estados do escritório = UFs das OABs cadastradas. Feriados estaduais embutidos: MA e PA; os demais estados
@@ -31,19 +32,30 @@ export default function Controladoria() {
   const buscarDjen = async () => {
     setBuscando(true);
     setMsg('');
-    let novas = 0;
+    let novas = 0, automaticas = 0;
     try {
       for (const oab of b.config.oabs) {
         const itens = await api<any[]>(`publicacoes?oab=${oab.numero}&uf=${oab.uf}&inicio=${somarDias(hoje(), -7)}&fim=${hoje()}`);
         alterar((db) => {
           for (const it of itens) {
             if (db.intimacoes.some((x) => x.id === idIntimacaoDjen(it))) continue;
-            db.intimacoes.push(intimacaoDaComunicacao(it));
+            let i = intimacaoDaComunicacao(it);
+            // Prazo automático (Automações): certeza alta + processo com responsável → prazo e tarefa já lançados
+            const l = lancarIntimacaoAutomatica(db, i, hoje(), new Date().toISOString());
+            if (l) {
+              if (l.prazo) { db.compromissos.push(l.prazo); automaticas++; }
+              if (l.evento) db.compromissos.push(l.evento);
+              if (l.tarefa) db.tarefas.push(l.tarefa);
+              i = l.intimacao;
+            }
+            db.intimacoes.push(i);
             novas++;
           }
         });
       }
-      setMsg(novas ? `${novas} intimação(ões) nova(s) trazida(s) do DJEN.` : 'Nenhuma intimação nova nos últimos 7 dias.');
+      setMsg(novas
+        ? `${novas} intimação(ões) nova(s) trazida(s) do DJEN${automaticas ? `; ${automaticas} com prazo lançado automaticamente (confira em Tratadas)` : ''}.`
+        : 'Nenhuma intimação nova nos últimos 7 dias.');
     } catch (e: any) {
       setMsg('Não foi possível consultar o DJEN: ' + e.message);
     } finally {
@@ -69,6 +81,7 @@ export default function Controladoria() {
       {msg && <div className="aviso" style={{ marginBottom: 12 }}>{msg}</div>}
       <MonitorAutomatico />
       <p className="mudo" style={{ marginTop: 0 }}>
+        {automacaoLigada(b.config, 'prazoAutomatico') && <>Prazo claro em processo com responsável é lançado sozinho (<Link to="/automacoes">Automações</Link>). </>}
         Regra: publicação no 1º dia útil após a disponibilização no DJe; o prazo começa no dia útil seguinte (CPC, arts. 219 e 224); pula fins de semana, feriados e o recesso de 20/12 a 20/01 (art. 220). Feriados locais do MA e do PA aparecem como “conferir”.
       </p>
 
@@ -159,7 +172,7 @@ function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
           {i.origem === 'djen' && <span className="etiqueta violeta">DJEN</span>}{' '}
           {nova
             ? <span className="etiqueta ambar">sem tratar</span>
-            : <span className="etiqueta verde">{i.semPrazo ? 'baixa sem prazo' : 'tratada'} · {nomeUsuario(b, i.responsavelId)}</span>}
+            : <span className="etiqueta verde">{i.semPrazo ? 'baixa sem prazo' : i.automatica ? 'prazo automático' : 'tratada'} · {nomeUsuario(b, i.responsavelId)}</span>}
         </span>
         <span className="mudo num">disponibilizada {formatar(i.disponibilizacao)}</span>
       </div>

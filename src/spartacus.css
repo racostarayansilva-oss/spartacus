@@ -319,3 +319,25 @@ tr.linha-grupo td { font-family: var(--fonte-titulo); font-weight: 700; color: v
 .pasta-cliente li { align-items: center; }
 .link-arquivo { all: unset; cursor: pointer; color: var(--texto-forte); font-weight: 500; word-break: break-word; }
 .link-arquivo:hover { text-decoration: underline; }
+
+/* ---------- Automações ---------- */
+.lista-automacoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lista-automacoes li + li { border-top: 1px solid var(--borda); }
+.lista-automacoes label { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; cursor: pointer; }
+.lista-automacoes input[type='checkbox'] { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--primario); }
+.lista-automacoes label > span { display: grid; gap: 3px; }
+.lista-automacoes .mudo { font-size: 14px; line-height: 1.45; }
+.lista-simples { list-style: none; margin: 0; padding: 0; }
+.lista-simples li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.lista-simples li:last-child { border-bottom: 0; }
+details.roteiro summary { cursor: pointer; list-style: none; }
+details.roteiro summary::-webkit-details-marker { display: none; }
+details.roteiro summary::before { content: '+ '; color: var(--primario); font-weight: 700; }
+details.roteiro[open] summary::before { content: '– '; }
+details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+
+/* Mensalidade em atraso / só leitura */
+.faixa-cobranca { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 16px; border: 1px solid var(--borda); border-left: 4px solid var(--primario); background: var(--superficie); font-size: 14px; }
+.faixa-cobranca.bloqueio { border-left-color: var(--perigo, #b42318); }
+.faixa-cobranca b { color: var(--texto-forte); }
+.faixa-cobranca .btn { margin-left: auto; }

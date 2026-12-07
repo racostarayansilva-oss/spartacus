@@ -28,6 +28,10 @@ export interface EscritorioPublico {
   modulos_desligados?: string[];
   implantacao?: Record<string, any>;
   dominios?: string[];
+  /** Mensalidade em atraso (A20): preenchido pelo servidor a partir do Asaas */
+  cobranca?: { atrasoDesde?: string | null; fatura?: string | null; avisos?: number[] };
+  /** Só leitura por falta de pagamento (a partir do 11º dia de atraso) */
+  somente_leitura?: boolean;
 }
 
 export const PRODUTO = 'Spartacus';

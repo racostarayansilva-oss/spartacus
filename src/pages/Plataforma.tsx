@@ -186,6 +186,16 @@ function FichaEscritorio({ e, uso, aoMudar }: { e: EscritorioPlataforma; uso?: U
             </select>
           </label>
         </div>
+        {(e.cobranca?.atrasoDesde || e.somente_leitura) && (
+          <div className="faixa-cobranca bloqueio" style={{ marginTop: 12 }}>
+            <span>
+              <b>{e.somente_leitura ? 'Só leitura' : 'Em atraso'}</b>
+              {e.cobranca?.atrasoDesde && <> · fatura vencida em {e.cobranca.atrasoDesde.split('-').reverse().join('/')}</>}
+              {!!e.cobranca?.avisos?.length && <> · avisos enviados nos dias {e.cobranca.avisos.join(', ')}</>}
+            </span>
+            <button className="btn pequeno" onClick={() => confirm('Tirar o atraso e liberar a gravação? (use quando o pagamento foi confirmado fora do Asaas)') && salvar({ cobranca: {}, somente_leitura: false })}>Liberar</button>
+          </div>
+        )}
         <h4 style={{ margin: '14px 0 6px' }}>Domínio próprio</h4>
         <p className="mudo" style={{ marginTop: 0, fontSize: 13 }}>
           No DNS do escritório, crie um registro <span className="mono">CNAME</span> apontando para <span className="mono">{DOMINIO_PLATAFORMA || 'o domínio da plataforma'}</span>. O certificado HTTPS é emitido sozinho no primeiro acesso.

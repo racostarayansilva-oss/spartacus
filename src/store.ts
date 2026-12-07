@@ -1,6 +1,7 @@
 // Base de dados do app. Nesta primeira versão fica no navegador (localStorage) para o escritório testar.
 // O esquema do banco definitivo (Supabase) está em supabase/schema.sql com as mesmas entidades.
 
+import type { ConfigAutomacoes } from './lib/automacoes.js';
 import { useSyncExternalStore } from 'react';
 import { DataISO, hoje, somarDias } from './lib/datas.js';
 import { EtapaRegistrada, TipoProcesso } from './lib/etapas.js';
@@ -50,6 +51,8 @@ export interface EmailRecebido {
   id: string; clienteId?: string | null; para: string; de: string; assunto: string;
   texto?: string; html?: string; anexos?: { nome: string; tipo: string; tamanho: number }[];
   recebidoEm: string; lido: boolean;
+  /** E-mail do Meu INSS lido pela automação (A5): tipo e o prazo/compromisso criado */
+  inss?: { tipo: string; rotulo: string; compromissoId?: string | null; protocolo?: string };
 }
 /** Aviso da central de notificações (cada pessoa só vê as suas). */
 export interface Notificacao {
@@ -114,6 +117,8 @@ export interface Intimacao {
   polo?: 'A' | 'P';
   /** Baixa sem gerar prazo (ciência, ato para outra parte…) */
   semPrazo?: boolean;
+  /** Prazo e tarefa lançados pela automação (leitura com certeza alta), sem conferência manual */
+  automatica?: boolean;
 }
 export interface Compromisso {
   id: string; titulo: string; data: DataISO; origem: 'judicial' | 'inss' | 'audiencia' | 'interno';
@@ -138,7 +143,9 @@ export interface Tarefa {
   criadaEm?: string;
   criadaPor?: string;
   /** De onde veio: manual, intimação da Controladoria… */
-  origem?: 'manual' | 'intimacao' | 'legis';
+  origem?: 'manual' | 'intimacao' | 'legis' | 'roteiro' | 'automacao';
+  /** Passo do roteiro do tipo de caso que criou a tarefa ("bpc_idoso:2") */
+  roteiro?: string;
   /** Última importação do Legis que gravou esta tarefa (essas gravações não geram notificação) */
   importadaLegisEm?: string;
   intimacaoId?: string;
@@ -242,6 +249,8 @@ export interface Config {
   documentos?: { contato?: string; qualificacao?: string; foro?: string };
   /** Modelos Word do escritório para o robô gerador (o arquivo fica no armazenamento) */
   modelosWord?: ModeloWord[];
+  /** Automações ligadas/desligadas (sem valor = padrão de lib/automacoes.ts) */
+  automacoes?: ConfigAutomacoes;
 }
 
 export interface Banco {

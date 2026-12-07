@@ -11,6 +11,11 @@ import { iniciarNuvem } from './nuvem';
 definirEscritorio(null);
 iniciarNuvem();
 
+// Aplicativo instalável (PWA): só em produção, para não atrapalhar o recarregamento do Vite
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>

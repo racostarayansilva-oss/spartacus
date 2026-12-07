@@ -8,6 +8,7 @@ import { ErroApi, env } from '../http.js';
 import { supabaseConfigurado } from '../auth.js';
 import { bancoMonitorConfigurado, rest } from '../monitor/banco.js';
 import { slugDoEmail } from '../../src/lib/emailCliente.js';
+import { processarEmailInss } from '../automacoes/rotinas.js';
 
 export interface EmailLido {
   de: string; assunto: string; texto: string; html: string;
@@ -67,7 +68,14 @@ async function receberDaPlataforma(para: string, email: EmailLido): Promise<{ id
   }
 }
 
+/** Grava o e-mail e, com a chave secreta no servidor, lê os do Meu INSS (A5: vira prazo ou compromisso). */
 export async function receberEmail(corpo: any): Promise<{ id: string }> {
+  const r = await gravarEmail(corpo);
+  if (r.id && bancoMonitorConfigurado()) await processarEmailInss(String(r.id));
+  return r;
+}
+
+async function gravarEmail(corpo: any): Promise<{ id: string }> {
   const chave = String(corpo?.chave || '');
   const para = String(corpo?.para || '').trim().toLowerCase();
   const raw = String(corpo?.raw || '');

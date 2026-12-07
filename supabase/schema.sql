@@ -552,6 +552,51 @@ create table if not exists public.integracoes_crm (
 );
 alter table integracoes_crm enable row level security;
 
+-- 7c. Automações ------------------------------------------------------------------------------
+-- Mensalidade em atraso (A20): o servidor grava em cobranca { atrasoDesde, fatura, avisos } quando o Asaas
+-- avisa o atraso; uma rotina diária avisa nos dias 1, 5 e 9 e liga somente_leitura no 11º dia.
+-- Só leitura: a equipe lê e exporta tudo, mas não grava (regra restritiva abaixo). O pagamento desliga.
+alter table escritorios add column if not exists cobranca jsonb not null default '{}'::jsonb;
+alter table escritorios add column if not exists somente_leitura boolean not null default false;
+
+create or replace function public.escritorio_gravavel() returns boolean
+language sql stable security definer set search_path = public as $$
+  select not coalesce((select e.somente_leitura from escritorios e where e.id = meu_escritorio()), false);
+$$;
+grant execute on function public.escritorio_gravavel() to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'config', 'corretores', 'clientes', 'processos', 'registros', 'audiencias', 'intimacoes',
+    'compromissos', 'tarefas', 'mensagens', 'pedidos_protocolo', 'lancamentos', 'atividades', 'emails_recebidos',
+    'contas_financeiras', 'contratos_honorarios', 'repasses', 'relatorios_diarios', 'senhas'
+  ] loop
+    execute format('drop policy if exists em_dia_inserir on public.%I', t);
+    execute format('drop policy if exists em_dia_alterar on public.%I', t);
+    execute format('drop policy if exists em_dia_apagar on public.%I', t);
+    execute format('create policy em_dia_inserir on public.%I as restrictive for insert to authenticated with check (escritorio_gravavel())', t);
+    execute format('create policy em_dia_alterar on public.%I as restrictive for update to authenticated using (escritorio_gravavel())', t);
+    execute format('create policy em_dia_apagar on public.%I as restrictive for delete to authenticated using (escritorio_gravavel())', t);
+  end loop;
+end $$;
+
+-- Agenda em iCalendar (A15): cada pessoa gera o próprio link secreto; o servidor lê pelo token
+-- (chave secreta) e devolve só os prazos, audiências e atividades dela.
+create table if not exists public.agenda_links (
+  token text primary key default (replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')),
+  escritorio_id uuid not null default meu_escritorio() references escritorios(id) on delete cascade,
+  auth_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  criado_em timestamptz not null default now(),
+  unique (escritorio_id, auth_id)
+);
+alter table agenda_links enable row level security;
+drop policy if exists agenda_propria on agenda_links;
+create policy agenda_propria on agenda_links for all to authenticated
+  using (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe())
+  with check (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe());
+
 -- 8. Permissões da API --------------------------------------------------------------------------
 -- 8b. Contratação pelo site (Asaas) ---------------------------------------------------------------
 -- Quem contrata preenche o formulário público; o servidor cria o cliente e a assinatura no Asaas e guarda
@@ -596,7 +641,9 @@ begin
   if not found then raise exception 'Contratação não encontrada.'; end if;
   -- Já tem escritório (pagamento de renovação ou volta depois de atraso): só garante plano e situação
   if c.escritorio_id is not null then
-    update escritorios set situacao = 'ativo', plano = c.plano where id = c.escritorio_id and situacao <> 'cancelado';
+    -- Pagou: sai do atraso e do modo só leitura
+    update escritorios set situacao = 'ativo', plano = c.plano, cobranca = '{}'::jsonb, somente_leitura = false
+      where id = c.escritorio_id and situacao <> 'cancelado';
     update contratacoes set situacao = 'ativa', atualizado_em = now() where id = p_id;
     return c.escritorio_id;
   end if;

@@ -19,6 +19,7 @@ import Financeiro from './pages/Financeiro';
 import Normas from './pages/Normas';
 import ConsultaCpf from './pages/ConsultaCpf';
 import Integracoes from './pages/Integracoes';
+import Automacoes from './pages/Automacoes';
 import Configuracoes from './pages/Configuracoes';
 import Crm from './pages/Crm';
 import Documentos from './pages/Documentos';
@@ -33,7 +34,9 @@ import Plataforma from './pages/Plataforma';
 import { SinoNotificacoes } from './components/Notificacoes';
 import { BuscaGlobal, NovoRapido } from './components/BarraTopo';
 import { MENU_MOVEL, menuVisivel, rotaLiberada, SECOES, Secao } from './menu';
-import { nomeExibido, useMarca } from './marca';
+import { EscritorioPublico, nomeExibido, useMarca } from './marca';
+import { diasDeAtraso, DIA_SOMENTE_LEITURA } from './lib/cobranca';
+import { hoje } from './lib/datas';
 import { rotasBloqueadas } from './lib/planos';
 import { Cavalgada } from './components/Cavalgada';
 
@@ -157,7 +160,8 @@ function Aplicativo() {
           <SinoNotificacoes />
         </header>
         <main className="principal">
-          {n.sync === 'erro' && (
+          <FaixaCobranca escritorio={escritorio} administrador={administrador} />
+          {n.sync === 'erro' && !escritorio?.somente_leitura && (
             <div className="erro" style={{ marginBottom: 12 }}>
               Uma alteração não foi salva no banco ({n.syncErro}). Recarregue a página antes de continuar.
             </div>
@@ -192,6 +196,7 @@ function Aplicativo() {
               <Route path="/cpf" element={<ConsultaCpf />} />
               <Route path="/integracoes" element={administrador ? <Integracoes /> : <Navigate to="/" replace />} />
               <Route path="/emails" element={<EmailsClientes />} />
+              <Route path="/automacoes" element={<Automacoes />} />
               <Route path="/senhas" element={administrador ? <DiretorioSenhas /> : <Navigate to="/" replace />} />
               <Route path="/crm" element={<Crm />} />
               <Route path="/config" element={<Configuracoes />} />
@@ -212,6 +217,22 @@ function Aplicativo() {
           </NavLink>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/** Mensalidade em atraso (A20): aviso para todos; link da fatura para o administrador. Só leitura no 11º dia. */
+function FaixaCobranca({ escritorio, administrador }: { escritorio: EscritorioPublico | null; administrador: boolean }) {
+  const atraso = escritorio?.cobranca?.atrasoDesde;
+  if (!escritorio || (!atraso && !escritorio.somente_leitura)) return null;
+  const dias = diasDeAtraso(escritorio.cobranca, hoje());
+  const fatura = administrador ? escritorio.cobranca?.fatura : null;
+  return (
+    <div className={`faixa-cobranca${escritorio.somente_leitura ? ' bloqueio' : ''}`} role="status">
+      {escritorio.somente_leitura
+        ? <span><b>Modo só leitura.</b> A mensalidade está em atraso: os dados continuam disponíveis para consulta e exportação, mas não é possível gravar até a confirmação do pagamento.</span>
+        : <span><b>Mensalidade em atraso{dias ? ` há ${dias} dia${dias === 1 ? '' : 's'}` : ''}.</b> {administrador ? `Pague a fatura para evitar o modo só leitura (a partir do ${DIA_SOMENTE_LEITURA}º dia).` : 'Avise o administrador do escritório.'}</span>}
+      {fatura && <a className="btn pequeno primario" href={fatura} target="_blank" rel="noreferrer">Pagar a fatura</a>}
     </div>
   );
 }

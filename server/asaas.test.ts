@@ -81,6 +81,16 @@ describe('Contratação pelo site (Asaas)', () => {
     const atraso = await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_OVERDUE', payment: { id: 'pay_2', subscription: 'sub_1' } });
     expect(atraso.acao).toBe('atrasada');
     expect(chamadas.some((c) => c.url.includes('contratacao_ativar'))).toBe(false);
+    // Escritório já criado: o atraso marca o vencimento em escritorios.cobranca (A20), uma vez só
+    chamadas.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
+      chamadas.push({ url, corpo: init.body ? JSON.parse(init.body) : undefined });
+      if (url.includes('contratacoes?select')) return new Response(JSON.stringify([{ id: 'c1', situacao: 'ativa', eventos: [], escritorio_id: 'e1' }]), { status: 200 });
+      if (url.includes('escritorios?select=cobranca')) return new Response(JSON.stringify([{ cobranca: {} }]), { status: 200 });
+      return new Response(null, { status: 204 });
+    }));
+    await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_OVERDUE', payment: { id: 'pay_3', subscription: 'sub_1', dueDate: '2026-12-01', invoiceUrl: 'https://fatura' } });
+    expect(chamadas.find((c) => c.url.endsWith('escritorios?id=eq.e1'))!.corpo).toEqual({ cobranca: { atrasoDesde: '2026-12-01', fatura: 'https://fatura', avisos: [] } });
     // Assinatura que não é nossa: só confirma o recebimento
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
     expect(await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_RECEIVED', payment: { subscription: 'sub_x' } })).toEqual({ recebido: true });

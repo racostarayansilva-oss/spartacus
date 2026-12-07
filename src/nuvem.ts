@@ -447,8 +447,28 @@ export async function criarEscritorio(d: {
   return data as string;
 }
 
-export async function atualizarEscritorio(id: string, mudancas: Partial<Pick<EscritorioPlataforma, 'situacao' | 'plano' | 'dominios' | 'modulos_desligados' | 'implantacao' | 'whatsapp' | 'marca' | 'nome'>>) {
+export async function atualizarEscritorio(id: string, mudancas: Partial<Pick<EscritorioPlataforma, 'situacao' | 'plano' | 'dominios' | 'modulos_desligados' | 'implantacao' | 'whatsapp' | 'marca' | 'nome' | 'cobranca' | 'somente_leitura'>>) {
   const { error } = await supabase!.from('escritorios').update(mudancas).eq('id', id);
   if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Domínio já usado por outro escritório.' : error.message);
   if (id === escritorioId) await recarregarEscritorio();
+}
+
+// ---------- Agenda em iCalendar (Automações) ----------
+
+/** Token do link da agenda de quem está logado; com criar, gera um se ainda não houver. */
+export async function tokenDaAgenda(criar = false): Promise<string | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('agenda_links').select('token').maybeSingle();
+  if (error) throw new Error(/agenda_links/.test(error.message) ? 'Rode o supabase/schema.sql de novo para ligar a agenda no celular.' : error.message);
+  if (data?.token || !criar) return data?.token || null;
+  const novo = await supabase.from('agenda_links').insert({}).select('token').single();
+  if (novo.error) throw new Error(novo.error.message);
+  return novo.data.token as string;
+}
+
+/** Desativa o link (quem tinha o endereço deixa de ver a agenda). */
+export async function apagarLinkDaAgenda() {
+  if (!supabase) return;
+  const { error } = await supabase.from('agenda_links').delete().not('token', 'is', null);
+  if (error) throw new Error(error.message);
 }

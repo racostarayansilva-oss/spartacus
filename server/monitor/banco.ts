@@ -103,3 +103,15 @@ export async function lerEstado(eid: string): Promise<Record<string, any>> {
   const linhas: { id: string; dados: any }[] = await rest(`monitor_estado?select=id,dados&${filtro(eid)}`);
   return Object.fromEntries(linhas.map((l) => [l.id, l.dados]));
 }
+
+/** Todos os escritórios em uso (implantação ou ativos), sem olhar o plano: as automações valem para todos. */
+export async function escritoriosEmUso(): Promise<EscritorioMonitor[]> {
+  return (await rest(`escritorios?select=${CAMPOS}&situacao=in.(implantacao,ativo)&order=criado_em`)) || [];
+}
+
+export interface PerfilEquipe { auth_id: string; email: string | null; nome: string; papel: 'advogado' | 'equipe' }
+
+/** Equipe do escritório (administradores e equipe), com e-mail para os avisos. */
+export async function equipe(eid: string): Promise<PerfilEquipe[]> {
+  return (await rest(`perfis?select=auth_id,email,nome,papel&papel=in.(advogado,equipe)&${filtro(eid)}`)) || [];
+}
