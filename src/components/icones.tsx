@@ -8,6 +8,8 @@ const caminhos: Record<string, JSX.Element> = {
   imagem: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></>,
   camadas: <><path d="M12 3l9 5-9 5-9-5Z" /><path d="M3 13l9 5 9-5" /></>,
   cnis: <><path d="M7 3h7l4 4v14H7Z" /><path d="M13 3v5h5" /><path d="M10 18v-3M12.5 18v-5M15 18v-2" /></>,
+  estetoscopio: <><path d="M6 3H5v6a5 5 0 0 0 10 0V3h-1" /><path d="M10 14v2a5 5 0 0 0 10 0v-2" /><circle cx="20" cy="12" r="2" /></>,
+  fluxo: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="15" y="15" width="6" height="6" rx="1" /><path d="M6 9v3a3 3 0 0 0 3 3h6" /><path d="M13 13l2 2-2 2" /></>,
   reordenar: <><path d="M8 4v16M4 8l4-4 4 4" /><path d="M16 20V4M20 16l-4 4-4-4" /></>,
   'seta-cima': <><path d="M5 15l7-7 7 7" /></>,
   'seta-baixo': <><path d="M5 9l7 7 7-7" /></>,

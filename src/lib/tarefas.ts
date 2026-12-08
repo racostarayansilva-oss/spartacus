@@ -114,8 +114,8 @@ export const TIPOS_TAREFA: { id: TipoTarefa; rotulo: string; plural: string; ico
   { id: 'atividade', rotulo: 'Atividade', plural: 'Atividades', icone: 'detalhe', cor: 'var(--info)', dica: 'Trabalho interno: petição, ligação, conferência de documentos' },
   { id: 'prazo', rotulo: 'Prazo', plural: 'Prazos', icone: 'alvo', cor: 'var(--vermelho)', dica: 'Prazo processual ou do INSS a cumprir' },
   { id: 'audiencia', rotulo: 'Audiência', plural: 'Audiências', icone: 'martelo', cor: 'var(--primario)', dica: 'Audiência com data, hora e local' },
-  { id: 'pericia', rotulo: 'Perícia', plural: 'Perícias', icone: 'clientes', cor: '#8b5cf6', dica: 'Perícia médica ou avaliação social' },
-  { id: 'fluxo', rotulo: 'Fluxo', plural: 'Fluxos', icone: 'reordenar', cor: 'var(--verde)', dica: 'Passo de um roteiro aplicado ao processo' },
+  { id: 'pericia', rotulo: 'Perícia', plural: 'Perícias', icone: 'estetoscopio', cor: '#8b5cf6', dica: 'Perícia médica ou avaliação social' },
+  { id: 'fluxo', rotulo: 'Fluxo', plural: 'Fluxos', icone: 'fluxo', cor: 'var(--verde)', dica: 'Passo de um roteiro aplicado ao processo' },
 ];
 export const infoTipo = (t: TipoTarefa) => TIPOS_TAREFA.find((x) => x.id === t)!;
 

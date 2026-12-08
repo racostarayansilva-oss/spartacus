@@ -193,6 +193,9 @@ function Aplicativo() {
               <Route path="/processos" element={<Processos />} />
               <Route path="/processos/:id" element={<FichaProcesso />} />
               <Route path="/tarefas" element={<Tarefas />} />
+              <Route path="/audiencias" element={<Tarefas key="audiencia" tipoFixo="audiencia" />} />
+              <Route path="/pericias" element={<Tarefas key="pericia" tipoFixo="pericia" />} />
+              <Route path="/fluxos" element={<Tarefas key="fluxo" tipoFixo="fluxo" />} />
               <Route path="/clientes" element={<Clientes />} />
               <Route path="/documentos" element={<Documentos />} />
               <Route path="/ditado" element={<Ditado />} />

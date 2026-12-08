@@ -34,11 +34,21 @@ const textoDoProcesso = (b: Banco) => {
   };
 };
 
-export default function Tarefas() {
+/** Páginas próprias no menu (Audiências, Perícias, Fluxos): a mesma tela, já filtrada no tipo. */
+const PAGINA_TIPO: Partial<Record<TipoTarefa, { rota: string; subtitulo: string; abaPadrao: Aba }>> = {
+  audiencia: { rota: '/audiencias', subtitulo: 'Audiências do escritório: data, hora, local e quem vai. As audiências marcadas nos processos também aparecem no calendário.', abaPadrao: 'calendario' },
+  pericia: { rota: '/pericias', subtitulo: 'Perícias médicas e avaliações sociais: data, local e preparo do cliente.', abaPadrao: 'calendario' },
+  fluxo: { rota: '/fluxos', subtitulo: 'Passos dos fluxos aplicados aos processos. Use "Aplicar fluxo" para criar todos os passos de um caso de uma vez.', abaPadrao: 'lista' },
+};
+
+export default function Tarefas({ tipoFixo }: { tipoFixo?: TipoTarefa } = {}) {
   const b = useBanco();
   const [params, setParams] = useSearchParams();
-  const aba = (ABAS.some(([a]) => a === params.get('aba')) ? params.get('aba') : 'quadro') as Aba;
-  const irPara = (a: Aba) => setParams(a === 'quadro' ? {} : { aba: a }, { replace: true });
+  const pagina = tipoFixo ? PAGINA_TIPO[tipoFixo] : undefined;
+  const abas = tipoFixo ? ABAS.filter(([a]) => a !== 'desempenho' && a !== 'config') : ABAS;
+  const abaPadrao: Aba = pagina?.abaPadrao || 'quadro';
+  const aba = (abas.some(([a]) => a === params.get('aba')) ? params.get('aba') : abaPadrao) as Aba;
+  const irPara = (a: Aba) => setParams(a === abaPadrao ? {} : { aba: a }, { replace: true });
 
   const [busca, setBusca] = useState('');
   const [pessoa, setPessoa] = useState(lerPessoa);
@@ -51,7 +61,7 @@ export default function Tarefas() {
   const [aberta, setAberta] = useState<{ t: Partial<Tarefa>; aba: AbaTarefa } | null>(() => {
     const t = b.tarefas.find((x) => x.id === params.get('tarefa'));
     if (t) return { t, aba: 'detalhes' };
-    return params.get('nova') === '1' ? { t: novaTarefa(b), aba: 'detalhes' } : null;
+    return params.get('nova') === '1' && tipoFixo !== 'fluxo' ? { t: novaTarefa(b, tipoFixo ? { tipo: tipoFixo } : {}), aba: 'detalhes' } : null;
   });
 
   useEffect(() => { try { localStorage.setItem(CHAVE_PESSOA, pessoa); } catch { /* sem armazenamento */ } }, [pessoa]);
@@ -59,8 +69,8 @@ export default function Tarefas() {
   const h = hoje();
   const extra = useMemo(() => textoDoProcesso(b), [b.processos, b.clientes]);
   // Base: busca, pessoa e etiqueta. Os botões de período e tipo filtram por cima e mostram a contagem da base.
-  const base = useMemo(() => filtrarTarefas(b.tarefas, { busca, pessoa, etiqueta, usuarioAtualId: b.config.usuarioAtualId }, extra),
-    [b.tarefas, busca, pessoa, etiqueta, b.config.usuarioAtualId, extra]);
+  const base = useMemo(() => filtrarTarefas(b.tarefas, { busca, pessoa, etiqueta, tipo: tipoFixo, usuarioAtualId: b.config.usuarioAtualId }, extra),
+    [b.tarefas, busca, pessoa, etiqueta, tipoFixo, b.config.usuarioAtualId, extra]);
   const contagem = useMemo(() => contarFiltros(base, h), [base, h]);
   const lista = useMemo(() => (periodo || tipo ? filtrarTarefas(base, { periodo: periodo || undefined, tipo: tipo || undefined, hoje: h }) : base), [base, periodo, tipo, h]);
   const r = resumoTarefas(lista, h);
@@ -76,13 +86,17 @@ export default function Tarefas() {
     if (tp === 'fluxo') return setFluxo(true);
     abrir(novaTarefa(b, { tipo: tp, pontos: tp === 'audiencia' || tp === 'pericia' ? 3 : 2, ...extraT }));
   };
+  const tipoEf = tipoFixo || tipo;
+  const infoFixo = tipoFixo ? infoTipo(tipoFixo) : undefined;
   const filtrosAtivos = (etiqueta ? 1 : 0) + (periodo ? 1 : 0) + (tipo ? 1 : 0) + (busca ? 1 : 0);
   const limpar = () => { setBusca(''); setEtiqueta(''); setPeriodo(''); setTipo(''); };
 
   return (
     <>
-      <Topo titulo="Atividades" subtitulo="Atividades, prazos, audiências, perícias e fluxos da equipe. Arraste os cartões entre colunas ou dias.">
-        <div className="menu-nova">
+      <Topo titulo={infoFixo ? infoFixo.plural : 'Atividades'} subtitulo={pagina?.subtitulo || 'Atividades e prazos da equipe. Arraste os cartões entre colunas ou dias.'}>
+        {tipoFixo ? (
+          <button className="btn primario" onClick={() => nova(tipoFixo)}>{tipoFixo === 'fluxo' ? '+ Aplicar fluxo' : `+ Nova ${infoFixo!.rotulo.toLowerCase()}`}</button>
+        ) : <div className="menu-nova">
           <button className="btn primario" onClick={() => setMenuNova(!menuNova)} aria-expanded={menuNova} aria-haspopup="menu">+ Nova ▾</button>
           {menuNova && (
             <>
@@ -97,7 +111,7 @@ export default function Tarefas() {
               </div>
             </>
           )}
-        </div>
+        </div>}
       </Topo>
 
       <div className="resumo-chips">
@@ -107,7 +121,7 @@ export default function Tarefas() {
       </div>
 
       <div className="abas" role="tablist">
-        {ABAS.map(([a, rotulo]) => <button key={a} role="tab" className={aba === a ? 'ativo' : ''} onClick={() => irPara(a)}>{rotulo}</button>)}
+        {abas.map(([a, rotulo]) => <button key={a} role="tab" className={aba === a ? 'ativo' : ''} onClick={() => irPara(a)}>{rotulo}</button>)}
       </div>
 
       {aba !== 'desempenho' && aba !== 'config' && (
@@ -142,14 +156,19 @@ export default function Tarefas() {
               </button>
             ))}
             <span className="chips-divisor" />
-            {TIPOS_TAREFA.map((x) => (
-              <button key={x.id} className={`chip-filtro${tipo === x.id ? ' ligado' : ''}`} onClick={() => setTipo(tipo === x.id ? '' : x.id)} aria-pressed={tipo === x.id}>
-                <span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={15} /></span>{x.plural}<span className="num">{contagem.tipo[x.id]}</span>
-              </button>
-            ))}
+            {!tipoFixo && TIPOS_TAREFA.map((x) => {
+              const conteudo = <><span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={15} /></span>{x.plural}<span className="num">{contagem.tipo[x.id]}</span></>;
+              const propria = PAGINA_TIPO[x.id];
+              // Audiências, perícias e fluxos têm página própria no menu: o botão leva até ela
+              if (propria) return <Link key={x.id} to={propria.rota} className="chip-filtro" title={`Abrir ${x.plural}`}>{conteudo}<span aria-hidden="true">→</span></Link>;
+              return (
+                <button key={x.id} className={`chip-filtro${tipo === x.id ? ' ligado' : ''}`} onClick={() => setTipo(tipo === x.id ? '' : x.id)} aria-pressed={tipo === x.id}>{conteudo}</button>
+              );
+            })}
             {filtrosAtivos > 0 && <button className="btn pequeno fantasma" onClick={limpar}>Limpar filtros</button>}
           </div>
-          {pessoa === 'eu' && <p className="mudo" style={{ margin: '0 0 10px', fontSize: 13 }}>Mostrando <strong>suas atividades</strong>. Escolha <em>Toda a equipe</em> para ver todos.</p>}
+          {tipoFixo === 'audiencia' && <AudienciasMarcadas b={b} pessoa={pessoa} />}
+          {pessoa === 'eu' && <p className="mudo" style={{ margin: '0 0 10px', fontSize: 13 }}>Mostrando <strong>{tipoFixo ? `suas ${infoFixo!.plural.toLowerCase()}` : 'suas atividades'}</strong>. Escolha <em>Toda a equipe</em> para ver todos.</p>}
         </>
       )}
 
@@ -157,8 +176,8 @@ export default function Tarefas() {
       {aba === 'lista' && <ListaTarefas b={b} lista={lista} aoAbrir={abrir} />}
       {aba === 'quadro' && <Quadro b={b} lista={lista} aoAbrir={abrir} />}
       {aba === 'calendario' && (
-        <Calendario b={b} lista={lista} pessoa={pessoa} tipo={tipo} periodo={periodo} aoAbrir={abrir}
-          aoNova={(dia) => nova(tipo && tipo !== 'fluxo' ? tipo : 'atividade', { prazo: dia })} />
+        <Calendario b={b} lista={lista} pessoa={pessoa} tipo={tipoEf} periodo={periodo} aoAbrir={abrir}
+          aoNova={(dia) => nova(tipoEf && tipoEf !== 'fluxo' ? tipoEf : 'atividade', { prazo: dia })} />
       )}
       {aba === 'desempenho' && <Desempenho b={b} />}
       {aba === 'config' && <ConfigTarefas b={b} />}
@@ -166,6 +185,35 @@ export default function Tarefas() {
       {aberta && <ModalTarefa key={aberta.t.id || 'nova'} tarefa={aberta.t} abaInicial={aberta.aba} aoFechar={() => setAberta(null)} />}
       {fluxo && <ModalFluxo b={b} aoFechar={() => setFluxo(false)} />}
     </>
+  );
+}
+
+// ---------- Audiências marcadas nos processos (cadastro da Agenda) ----------
+
+function AudienciasMarcadas({ b, pessoa }: { b: Banco; pessoa: string }) {
+  const h = hoje();
+  const eu = b.config.usuarioAtualId;
+  const itens = b.audiencias
+    .filter((a) => a.data >= h && a.data <= somarDias(h, 30))
+    .map((a) => ({ a, p: b.processos.find((x) => x.id === a.processoId) }))
+    .filter(({ p }) => pessoa === '' || !p || p.responsavelId === (pessoa === 'eu' ? eu : pessoa))
+    .sort((x, y) => (x.a.data + x.a.hora).localeCompare(y.a.data + y.a.hora));
+  if (!itens.length) return null;
+  return (
+    <div className="cartao" style={{ marginBottom: 12 }}>
+      <div className="cartao-cab"><h3 style={{ margin: 0 }}>Marcadas nos processos (próximos 30 dias)</h3><Link to="/agenda" className="btn pequeno">Abrir a Agenda</Link></div>
+      <ul className="lista mt">
+        {itens.slice(0, 8).map(({ a, p }) => (
+          <li key={a.id}>
+            <span style={{ minWidth: 0 }}>
+              {p ? <Link to={`/processos/${p.id}`}>{nomeCliente(b, p.clienteId)}</Link> : 'Processo'}
+              <div className="mudo" style={{ fontSize: 12 }}>{a.local || 'Local não informado'}{!a.clienteContatado ? ' · cliente não avisado' : ''}{!a.testemunhasConfirmadas && a.testemunhas.length ? ' · testemunhas a confirmar' : ''}</div>
+            </span>
+            <span className="num" style={{ whiteSpace: 'nowrap' }}>{rotuloPrazo(a.data, a.hora, h)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
