@@ -15,7 +15,7 @@ import type { TipoNorma } from '../src/lib/buscaNormas.js';
 import { camara, carf, stj, tcu, tst } from './integracoes/jurisprudencia.js';
 import { consultaCpfConfigurada, dadosPorCpf } from './integracoes/cpf.js';
 import { receberEmail } from './integracoes/email.js';
-import { docxParaPdf } from './integracoes/pdf.js';
+import { converterPdf, docxParaPdf } from './integracoes/pdf.js';
 import { contratacaoConfigurada, precos } from './integracoes/asaas.js';
 import { cpfValido, mascararCpf, somenteDigitos } from '../src/lib/cpf.js';
 
@@ -122,6 +122,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['GET', /^planos\/precos$/, async () => ok({ precos: precos(), contratacao: contratacaoConfigurada() }), 'aberta'],
   // Robô gerador: o navegador preenche o modelo Word e o servidor só converte para PDF
   ['POST', /^documentos\/pdf$/, async (r) => ok(await docxParaPdf(r.corpo?.arquivo)), 'equipe'],
+  // Ferramentas de PDF que precisam do servidor (Office → PDF, PDF → Word, senha, reparar)
+  ['POST', /^pdf\/converter$/, async (r) => ok(await converterPdf(r.corpo || {})), 'equipe'],
   ['GET', /^normas\/info$/, async () => ok(infoCatalogo()), 'equipe'],
   ['GET', /^normas\/busca$/, async (r) =>
     ok(buscarNoCatalogo(r.query.q, { tipo: (r.query.tipo || '') as TipoNorma | '', desde: r.query.desde, ate: r.query.ate }, Math.max(1, Number(r.query.pagina) || 1))), 'equipe'],

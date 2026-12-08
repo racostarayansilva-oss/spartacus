@@ -168,7 +168,7 @@ export const NIVEIS: Record<NivelCompressao, { rotulo: string; detalhe: string; 
   maxima: { rotulo: 'Máxima', detalhe: 'Menor arquivo possível, pode perder nitidez', escala: 1.1, qualidade: 0.5 },
 };
 
-async function pdfjs() {
+export async function pdfjs() {
   const lib = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   lib.GlobalWorkerOptions.workerSrc = worker.default;
@@ -207,8 +207,149 @@ export async function comprimir(f: File, nivel: NivelCompressao, aoProgredir?: (
   return { bytes: menor, rasterizado: menor === rasterizado };
 }
 
-export function baixar(nome: string, bytes: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+const TIPOS: Record<string, string> = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip', txt: 'text/plain;charset=utf-8',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+export const tipoPeloNome = (nome: string) => TIPOS[(nome.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase()] || 'application/octet-stream';
+
+// ---------- Páginas como imagem (miniaturas, PDF → JPG, tarjas) ----------
+
+export interface PaginaRenderizada { url: string; largura: number; altura: number }
+
+/** Desenha páginas do PDF (números a partir de 1) como imagem. Escala 0,3 serve para miniaturas. */
+export async function renderizarPaginas(
+  bytes: Uint8Array, escala: number, paginas?: number[], aoProgredir?: (feito: number, total: number) => void,
+): Promise<PaginaRenderizada[]> {
+  const lib = await pdfjs();
+  const fonte = await lib.getDocument({ data: bytes.slice() }).promise;
+  const quais = paginas?.length ? paginas : Array.from({ length: fonte.numPages }, (_, i) => i + 1);
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d')!;
+  const out: PaginaRenderizada[] = [];
+  try {
+    for (const [k, n] of quais.entries()) {
+      aoProgredir?.(k, quais.length);
+      const pg = await fonte.getPage(n);
+      const vp = pg.getViewport({ scale: escala });
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      out.push({ url: c.toDataURL('image/jpeg', 0.8), largura: c.width, altura: c.height });
+      pg.cleanup();
+    }
+  } finally {
+    await fonte.destroy();
+  }
+  return out;
+}
+
+const deDataUrl = (url: string) => Uint8Array.from(atob(url.split(',')[1]), (ch) => ch.charCodeAt(0));
+
+/** PDF → imagens (uma por página). */
+export async function pdfParaImagens(f: File, formato: 'jpg' | 'png', dpi: number, aoProgredir?: (feito: number, total: number) => void): Promise<Saida[]> {
+  const lib = await pdfjs();
+  const fonte = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d')!;
+  const base = semExtensao(f.name);
+  const saidas: Saida[] = [];
+  try {
+    for (let n = 1; n <= fonte.numPages; n++) {
+      aoProgredir?.(n - 1, fonte.numPages);
+      const pg = await fonte.getPage(n);
+      const vp = pg.getViewport({ scale: dpi / 72 });
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), formato === 'png' ? 'image/png' : 'image/jpeg', 0.9));
+      saidas.push({ nome: `${base} - pág ${String(n).padStart(String(fonte.numPages).length, '0')}.${formato}`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      pg.cleanup();
+    }
+  } finally {
+    await fonte.destroy();
+  }
+  return saidas;
+}
+
+/** Vários arquivos num .zip (para baixar tudo de uma vez). */
+export async function zipar(saidas: Saida[]): Promise<Uint8Array> {
+  const { default: PizZip } = await import('pizzip');
+  const zip = new PizZip();
+  for (const s of saidas) zip.file(s.nome, s.bytes);
+  return zip.generate({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/** Texto do PDF, página por página (PDF digitalizado sem texto volta vazio). */
+export async function extrairTexto(f: File): Promise<{ texto: string; paginasSemTexto: number }> {
+  const lib = await pdfjs();
+  const fonte = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const partes: string[] = [];
+  let vazias = 0;
+  try {
+    for (let n = 1; n <= fonte.numPages; n++) {
+      const pg = await fonte.getPage(n);
+      const conteudo = await pg.getTextContent();
+      let linha = '';
+      const linhas: string[] = [];
+      for (const it of conteudo.items as any[]) {
+        if (typeof it.str !== 'string') continue;
+        linha += it.str;
+        if (it.hasEOL) { linhas.push(linha); linha = ''; }
+      }
+      if (linha) linhas.push(linha);
+      const texto = linhas.join('\n').trim();
+      if (!texto) vazias++;
+      partes.push(`--- Página ${n} ---\n${texto}`);
+      pg.cleanup();
+    }
+  } finally {
+    await fonte.destroy();
+  }
+  return { texto: partes.join('\n\n'), paginasSemTexto: vazias };
+}
+
+/**
+ * Tarja de verdade: as páginas com tarja viram imagem com o retângulo preto por cima, então o texto
+ * escondido some do arquivo (não dá para copiar nem buscar). As outras páginas ficam como estavam.
+ */
+export async function tarjar(bytes: Uint8Array, tarjas: { pagina: number; x: number; y: number; largura: number; altura: number }[], aoProgredir?: (feito: number, total: number) => void): Promise<Uint8Array> {
+  if (!tarjas.length) throw new Error('Marque pelo menos uma área para tarjar.');
+  const { PDFDocument } = await pdfLib();
+  const original = await PDFDocument.load(bytes);
+  const lib = await pdfjs();
+  const fonte = await lib.getDocument({ data: bytes.slice() }).promise;
+  const doc = await PDFDocument.create();
+  const comTarja = new Set(tarjas.map((t) => t.pagina));
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d')!;
+  try {
+    for (let i = 0; i < original.getPageCount(); i++) {
+      aoProgredir?.(i, original.getPageCount());
+      if (!comTarja.has(i)) { const [pg] = await doc.copyPages(original, [i]); doc.addPage(pg); continue; }
+      const pg = await fonte.getPage(i + 1);
+      const base = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: 2.2 });
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      ctx.fillStyle = '#000';
+      for (const t of tarjas.filter((x) => x.pagina === i)) ctx.fillRect(t.x * c.width, t.y * c.height, t.largura * c.width, t.altura * c.height);
+      const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.9));
+      const img = await doc.embedJpg(await blob.arrayBuffer());
+      doc.addPage([base.width, base.height]).drawImage(img, { x: 0, y: 0, width: base.width, height: base.height });
+      pg.cleanup();
+    }
+  } finally {
+    await fonte.destroy();
+  }
+  return doc.save();
+}
+
+export { deDataUrl };
+
+export function baixar(nome: string, bytes: Uint8Array, tipo = tipoPeloNome(nome)) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
   const a = document.createElement('a');
   a.href = url; a.download = nome;
   document.body.appendChild(a); a.click(); a.remove();

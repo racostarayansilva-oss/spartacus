@@ -33,10 +33,9 @@ const PRINCIPAIS: Ferramenta[] = [
 
 const OUTRAS: Ferramenta[] = [
   { id: 'cnis', rota: '/ferramentas/cnis', titulo: 'Indicadores do CNIS', descricao: 'O que significa e o que fazer com cada indicador do CNIS', icone: 'cnis' },
+  { id: 'pdf', rota: '/ferramentas/pdf', titulo: 'Ferramentas de PDF', descricao: 'Juntar, dividir, converter, assinar, proteger e tarjar (20 ferramentas)', icone: 'camadas' },
   { id: 'comprimir', rota: '/ferramentas/comprimir', titulo: 'Comprimir PDFs', descricao: 'Reduza o tamanho para enviar ao INSS e ao PJe', icone: 'comprimir' },
-  { id: 'dividir', rota: '/ferramentas/dividir', titulo: 'Dividir PDFs', descricao: 'Divida PDFs por páginas ou por tamanho', icone: 'tesoura' },
   { id: 'imagens', rota: '/ferramentas/imagens', titulo: 'Converter imagens em PDF', descricao: 'Fotos de documentos (JPG, PNG, WebP) em um PDF', icone: 'imagem' },
-  { id: 'juntar', rota: '/ferramentas/juntar', titulo: 'Juntar PDFs', descricao: 'Junte vários PDFs e imagens em um único arquivo', icone: 'camadas' },
   { id: 'senhas', rota: '/senhas', titulo: 'Diretório de senhas', descricao: 'Acessos do escritório e dos clientes (só administradores)', icone: 'chave', admin: true },
   { id: 'normas', rota: '/normas', titulo: 'Normas', descricao: 'Legislação federal pesquisável e fichas do escritório', icone: 'normas' },
   { id: 'cpf', rota: '/cpf', titulo: 'Consulta por CPF', descricao: 'Nome, nascimento e sexo do cliente para completar o cadastro', icone: 'cpf' },

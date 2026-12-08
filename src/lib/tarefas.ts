@@ -8,7 +8,7 @@
 //   Fazendo:          em andamento (inclui as que estão em revisão)
 //   Concluídas hoje:  concluídas hoje (as mais antigas ficam na Lista e no Desempenho)
 
-import type { Tarefa } from '../store.js';
+import type { Tarefa, TipoTarefa } from '../store.js';
 import { DataISO, diasEntre, hoje as hojeLocal, iso, somarDias } from './datas.js';
 
 export type ColunaQuadro = 'todas' | 'hoje' | 'proximos' | 'fazendo' | 'concluidas';
@@ -108,25 +108,99 @@ export function moverNoQuadro(t: Tarefa, destino: ColunaQuadro, hoje: DataISO, u
   if (destino === 'todas' && t.prazo && t.prazo <= limite) mudarPrazo(t, null, usuarioId, agora);
 }
 
+// ---------- Tipos de atividade ----------
+
+export const TIPOS_TAREFA: { id: TipoTarefa; rotulo: string; plural: string; icone: string; cor: string; dica: string }[] = [
+  { id: 'atividade', rotulo: 'Atividade', plural: 'Atividades', icone: 'detalhe', cor: 'var(--info)', dica: 'Trabalho interno: petição, ligação, conferência de documentos' },
+  { id: 'prazo', rotulo: 'Prazo', plural: 'Prazos', icone: 'alvo', cor: 'var(--vermelho)', dica: 'Prazo processual ou do INSS a cumprir' },
+  { id: 'audiencia', rotulo: 'Audiência', plural: 'Audiências', icone: 'martelo', cor: 'var(--primario)', dica: 'Audiência com data, hora e local' },
+  { id: 'pericia', rotulo: 'Perícia', plural: 'Perícias', icone: 'clientes', cor: '#8b5cf6', dica: 'Perícia médica ou avaliação social' },
+  { id: 'fluxo', rotulo: 'Fluxo', plural: 'Fluxos', icone: 'reordenar', cor: 'var(--verde)', dica: 'Passo de um roteiro aplicado ao processo' },
+];
+export const infoTipo = (t: TipoTarefa) => TIPOS_TAREFA.find((x) => x.id === t)!;
+
+/** Tipo gravado; nas tarefas antigas, deduzido da origem (intimação = prazo, roteiro = fluxo). */
+export function tipoDaTarefa(t: Pick<Tarefa, 'tipo' | 'origem' | 'intimacaoId' | 'roteiro'>): TipoTarefa {
+  if (t.tipo) return t.tipo;
+  if (t.origem === 'intimacao' || t.intimacaoId) return 'prazo';
+  if (t.origem === 'roteiro' || t.roteiro) return 'fluxo';
+  return 'atividade';
+}
+
+// ---------- Filtros ----------
+
+export type PeriodoTarefa = 'atrasadas' | 'hoje' | 'proximos' | 'semprazo';
+export const PERIODOS: { id: PeriodoTarefa; rotulo: string }[] = [
+  { id: 'atrasadas', rotulo: 'Atrasadas' }, { id: 'hoje', rotulo: 'Hoje' }, { id: 'proximos', rotulo: `Próximos ${PROXIMOS_DIAS} dias` }, { id: 'semprazo', rotulo: 'Sem prazo' },
+];
+
+/** A tarefa pendente cai neste período? (concluídas não entram em nenhum) */
+export function noPeriodo(t: Tarefa, p: PeriodoTarefa, hoje: DataISO): boolean {
+  if (t.coluna === 'concluido') return false;
+  if (p === 'atrasadas') return atrasada(t, hoje);
+  if (p === 'hoje') return t.prazo === hoje;
+  if (p === 'proximos') return !!t.prazo && t.prazo > hoje && t.prazo <= somarDias(hoje, PROXIMOS_DIAS);
+  return !t.prazo;
+}
+
 export interface FiltroTarefas {
   busca?: string;
   /** '' = todos; 'eu' = tarefas em que o usuário atual está; ou id de uma pessoa */
   pessoa?: string;
   etiqueta?: string;
   usuarioAtualId?: string;
+  periodo?: PeriodoTarefa | '';
+  tipo?: TipoTarefa | '';
+  hoje?: DataISO;
 }
 
 const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** Filtra pela busca (título, descrição, cliente, número do processo), pessoa e etiqueta. */
+/** Filtra pela busca (título, descrição, local, cliente, número do processo), pessoa, etiqueta, período e tipo. */
 export function filtrarTarefas(lista: Tarefa[], f: FiltroTarefas, textoExtra: (t: Tarefa) => string = () => ''): Tarefa[] {
   const busca = norm(f.busca || '').trim();
   const pessoa = f.pessoa === 'eu' ? f.usuarioAtualId || '' : f.pessoa || '';
+  const dia = f.hoje || hojeLocal();
   return lista.filter((t) =>
     (!pessoa || envolve(t, pessoa)) &&
     (!f.etiqueta || (t.etiquetas || []).includes(f.etiqueta)) &&
-    (!busca || norm(`${t.titulo} ${t.descricao || ''} ${textoExtra(t)}`).includes(busca)),
+    (!f.periodo || noPeriodo(t, f.periodo, dia)) &&
+    (!f.tipo || tipoDaTarefa(t) === f.tipo) &&
+    (!busca || norm(`${t.titulo} ${t.descricao || ''} ${t.local || ''} ${textoExtra(t)}`).includes(busca)),
   );
+}
+
+/** Números dos botões de filtro rápido (só pendentes). */
+export function contarFiltros(lista: Tarefa[], hoje: DataISO) {
+  const pend = lista.filter((t) => t.coluna !== 'concluido');
+  return {
+    periodo: Object.fromEntries(PERIODOS.map((p) => [p.id, pend.filter((t) => noPeriodo(t, p.id, hoje)).length])) as Record<PeriodoTarefa, number>,
+    tipo: Object.fromEntries(TIPOS_TAREFA.map((x) => [x.id, pend.filter((t) => tipoDaTarefa(t) === x.id).length])) as Record<TipoTarefa, number>,
+  };
+}
+
+// ---------- Calendário ----------
+
+/** Semanas do mês (domingo a sábado), com os dias de fora do mês para completar a grade. */
+export function semanasDoMes(ano: number, mes: number): DataISO[][] {
+  const primeiro = new Date(Date.UTC(ano, mes - 1, 1));
+  const inicio = somarDias(iso(primeiro), -primeiro.getUTCDay());
+  const ultimo = iso(new Date(Date.UTC(ano, mes, 0)));
+  const semanas: DataISO[][] = [];
+  for (let d = inicio; semanas.length < 6; ) {
+    const semana = Array.from({ length: 7 }, (_, i) => somarDias(d, i));
+    semanas.push(semana);
+    d = somarDias(d, 7);
+    if (d > ultimo) break;
+  }
+  return semanas;
+}
+
+export const NOMES_MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+/** Arrastar no calendário: muda só o prazo (com histórico). */
+export function mudarPrazoPara(t: Tarefa, dia: DataISO, usuarioId: string, agora: string) {
+  mudarPrazo(t, dia, usuarioId, agora);
 }
 
 export const inicioDoMes = (hoje: DataISO) => `${hoje.slice(0, 7)}-01`;
@@ -176,6 +250,7 @@ export function tarefaDaIntimacao(
   const t: Tarefa = {
     id: o.id,
     titulo: `Cumprir prazo de ${o.dias} dias — ${quem}`,
+    tipo: 'prazo',
     descricao: `${i.tribunal} · ${i.processoNumero}\n\n${i.texto.slice(0, 600)}${i.texto.length > 600 ? '…' : ''}`,
     responsavelId: o.responsavelId,
     pontos: 3,

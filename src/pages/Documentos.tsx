@@ -1,5 +1,5 @@
 // Hub dos documentos: Editor em branco, Robô Gerador (modelos prontos) e Modelos do escritório (Word com {{campos}}).
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Topo } from '../components/ui';
 import { Icone } from '../components/icones';
 import RoboDocumentos from './RoboDocumentos';
@@ -43,6 +43,13 @@ export default function Documentos() {
             <p>Envie os modelos Word do escritório com as lacunas marcadas; o robô preenche e entrega em Word ou PDF.</p>
           </div>
         </button>
+        <Link to="/ferramentas/pdf" className="cartao-opcao">
+          <div className="icone-caixa azul"><Icone nome="camadas" /></div>
+          <div>
+            <h3>Ferramentas de PDF</h3>
+            <p>Juntar, dividir, comprimir, Word/Excel para PDF, PDF para Word ou JPG, numerar, assinar, proteger com senha e tarjar dados.</p>
+          </div>
+        </Link>
       </div>
     </>
   );

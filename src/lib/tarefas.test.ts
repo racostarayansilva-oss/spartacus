@@ -1,6 +1,6 @@
 import type { Tarefa } from '../store';
 import {
-  colunaDoQuadro, dataCurta, desempenho, envolvidos, filtrarTarefas, moverNoQuadro, ordenarParaQuadro, resumoTarefas, rotuloPrazo, tarefaDaIntimacao,
+  colunaDoQuadro, contarFiltros, dataCurta, desempenho, envolvidos, filtrarTarefas, moverNoQuadro, ordenarParaQuadro, resumoTarefas, rotuloPrazo, semanasDoMes, tarefaDaIntimacao, tipoDaTarefa,
 } from './tarefas';
 
 const H = '2026-11-09';
@@ -121,5 +121,47 @@ describe('tarefa a partir de intimação', () => {
     );
     expect(x).toMatchObject({ titulo: 'Cumprir prazo de 5 dias — Maria das Graças', prazo: '2026-11-17', responsavelId: 'u2', processoId: 'p1', etiquetas: ['ett-prazo'], origem: 'intimacao', intimacaoId: 'i1' });
     expect(x.historico).toHaveLength(1);
+  });
+});
+
+describe('tipos de atividade, filtros rápidos e calendário', () => {
+  it('tipo gravado ou deduzido da origem', () => {
+    expect(tipoDaTarefa(t({}))).toBe('atividade');
+    expect(tipoDaTarefa(t({ origem: 'intimacao' }))).toBe('prazo');
+    expect(tipoDaTarefa(t({ origem: 'roteiro', roteiro: 'bpc_idoso:1' }))).toBe('fluxo');
+    expect(tipoDaTarefa(t({ tipo: 'pericia', origem: 'intimacao' }))).toBe('pericia');
+  });
+
+  it('filtra por período e tipo e conta os botões (só pendentes)', () => {
+    const lista = [
+      t({ id: 'a', prazo: '2026-11-02', origem: 'intimacao' }), // atrasada, prazo
+      t({ id: 'b', prazo: H, tipo: 'audiencia', local: 'Fórum de Imperatriz' }),
+      t({ id: 'c', prazo: '2026-11-12', tipo: 'pericia' }),
+      t({ id: 'd', prazo: null }),
+      t({ id: 'e', prazo: '2026-11-02', coluna: 'concluido', concluidaEm: H }),
+    ];
+    const ids = (f: Parameters<typeof filtrarTarefas>[1]) => filtrarTarefas(lista, { hoje: H, ...f }).map((x) => x.id);
+    expect(ids({ periodo: 'atrasadas' })).toEqual(['a']);
+    expect(ids({ periodo: 'hoje' })).toEqual(['b']);
+    expect(ids({ periodo: 'proximos' })).toEqual(['c']);
+    expect(ids({ periodo: 'semprazo' })).toEqual(['d']);
+    expect(ids({ tipo: 'prazo' })).toEqual(['a']);
+    expect(ids({ busca: 'imperatriz' })).toEqual(['b']);
+    const n = contarFiltros(lista, H);
+    expect(n.periodo).toEqual({ atrasadas: 1, hoje: 1, proximos: 1, semprazo: 1 });
+    expect(n.tipo).toMatchObject({ prazo: 1, audiencia: 1, pericia: 1, atividade: 1, fluxo: 0 });
+  });
+
+  it('grade do mês começa no domingo e cobre o mês inteiro', () => {
+    const s = semanasDoMes(2026, 12);
+    expect(s[0][0]).toBe('2026-11-29');
+    expect(s[0]).toContain('2026-12-01');
+    expect(s.at(-1)).toContain('2026-12-31');
+    expect(s.every((sem) => sem.length === 7)).toBe(true);
+  });
+
+  it('prazo da intimação nasce como tipo prazo', () => {
+    const x = tarefaDaIntimacao({ id: 'i9', processoNumero: '1', tribunal: 'TRF1', texto: 'x' }, { id: 't9', dias: 5, fatal: H, responsavelId: 'u1', processoId: null, usuarioId: 'u1', agora: AGORA });
+    expect(x.tipo).toBe('prazo');
   });
 });

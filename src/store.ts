@@ -124,6 +124,7 @@ export interface Compromisso {
   id: string; titulo: string; data: DataISO; origem: 'judicial' | 'inss' | 'audiencia' | 'interno';
   responsavelId: string; status: 'pendente' | 'concluido'; processoId?: string | null; base?: string;
 }
+export type TipoTarefa = 'atividade' | 'prazo' | 'audiencia' | 'pericia' | 'fluxo';
 export interface Tarefa {
   id: string; titulo: string;
   /** Responsável principal (os pontos contam para ele) */
@@ -142,6 +143,10 @@ export interface Tarefa {
   historico?: { em: string; usuarioId: string; texto: string }[];
   criadaEm?: string;
   criadaPor?: string;
+  /** Tipo da atividade (sem tipo: deduzido da origem, ver tipoDaTarefa em lib/tarefas.ts) */
+  tipo?: TipoTarefa;
+  /** Onde acontece (audiência, perícia): fórum, agência do INSS, link da sala virtual */
+  local?: string;
   /** De onde veio: manual, intimação da Controladoria… */
   origem?: 'manual' | 'intimacao' | 'legis' | 'roteiro' | 'automacao';
   /** Passo do roteiro do tipo de caso que criou a tarefa ("bpc_idoso:2") */

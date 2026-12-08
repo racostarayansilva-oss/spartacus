@@ -2,7 +2,7 @@
 import { MouseEvent, useMemo, useState } from 'react';
 import { alterar, Banco, Etiqueta, nomeCliente, nomeUsuario, novoId, Tarefa, useBanco } from '../store';
 import { hoje } from '../lib/datas';
-import { anotar, atrasada, dataCurta, envolvidos, mudarSituacao, PONTOS, quandoLocal, ROTULO_PONTOS, ROTULO_SITUACAO, rotuloPrazo } from '../lib/tarefas';
+import { anotar, atrasada, dataCurta, envolvidos, infoTipo, mudarSituacao, PONTOS, quandoLocal, ROTULO_PONTOS, ROTULO_SITUACAO, rotuloPrazo, tipoDaTarefa, TIPOS_TAREFA } from '../lib/tarefas';
 import { normalizar } from '../lib/importacao';
 import { Icone } from './icones';
 import { Campo, cortar, Modal, Vazio } from './ui';
@@ -52,6 +52,8 @@ export function CartaoTarefa({ b, t, aoAbrir, aoArrastar }: { b: Banco; t: Taref
   const etiquetas = etiquetasDaTarefa(b, t);
   const vencida = atrasada(t, h);
   const concluida = t.coluna === 'concluido';
+  const tipo = infoTipo(tipoDaTarefa(t));
+  const ultimo = t.comentarios?.length ? t.comentarios[t.comentarios.length - 1] : undefined;
   const acao = (aba: AbaTarefa) => (e: MouseEvent) => { e.stopPropagation(); aoAbrir(aba); };
   const concluir = (e: MouseEvent) => {
     e.stopPropagation();
@@ -65,19 +67,25 @@ export function CartaoTarefa({ b, t, aoAbrir, aoArrastar }: { b: Banco; t: Taref
         <div className="barras">{etiquetas.map((e) => <span key={e.id} style={{ background: e.cor }} title={e.nome} />)}</div>
       )}
       <div className="ct-titulo">
-        <Icone nome="detalhe" tamanho={17} />
+        <span className="ct-tipo" style={{ color: tipo.cor }} title={tipo.rotulo}><Icone nome={tipo.icone} tamanho={17} /></span>
         <span style={{ minWidth: 0 }}>{t.titulo}</span>
         <span className="pontos" title={`${t.pontos} pontos (${ROTULO_PONTOS[t.pontos]})`}>{t.pontos}</span>
       </div>
       <div className="ct-sub">
         {proc ? <>{cortar(nomeCliente(b, proc.clienteId), 60)}<br /><span className="mono">{proc.numero}</span></> : t.descricao ? cortar(t.descricao, 90) : 'Sem processo'}
       </div>
+      {t.local && <div className="ct-local" title="Local">📍 {cortar(t.local, 60)}</div>}
       <div className={`ct-data${vencida ? ' vencida' : ''}`}>
         <Icone nome="relogio" tamanho={15} />
         {t.prazo ? rotuloPrazo(t.prazo, t.hora, h) : 'Sem prazo'}
         {t.coluna === 'revisao' && <span className="etiqueta ambar" style={{ marginLeft: 6 }}>em revisão</span>}
         {concluida && t.concluidaEm && <span className="etiqueta verde" style={{ marginLeft: 6 }}>concluída</span>}
       </div>
+      {ultimo && (
+        <div className="ct-comentario" title={ultimo.texto}>
+          <strong>{nomeUsuario(b, ultimo.usuarioId).replace(/^(dr|dra).?s+/i, '').split(' ')[0]}:</strong> {cortar(ultimo.texto, 70)}
+        </div>
+      )}
       <div className="ct-rodape">
         <Avatares b={b} ids={envolvidos(t)} />
         <span className="ct-acoes">
@@ -153,6 +161,9 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
 
   if (tarefa.id && !gravada) return <Modal titulo="Tarefa" aoFechar={aoFechar}><Vazio>Esta tarefa foi excluída.</Vazio></Modal>;
 
+  const tipoAtual = tipoDaTarefa(f);
+  const comLocal = tipoAtual === 'audiencia' || tipoAtual === 'pericia';
+
   const salvar = () => {
     if (!f.titulo.trim()) return setErro('Informe o título.');
     if (!f.responsavelId) return setErro('Escolha o responsável.');
@@ -162,6 +173,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
       titulo: f.titulo.trim(), descricao: (f.descricao || '').trim() || undefined, responsavelId: f.responsavelId,
       participantes: (f.participantes || []).filter((id) => id !== f.responsavelId), pontos: f.pontos,
       processoId: f.processoId || null, prazo: f.prazo || null, hora: f.prazo && f.hora ? f.hora : null, etiquetas: f.etiquetas || [],
+      tipo: tipoAtual, local: comLocal ? (f.local || '').trim() || undefined : undefined,
     };
     alterar((db) => {
       const x = f.id ? db.tarefas.find((t) => t.id === f.id) : undefined;
@@ -181,6 +193,8 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
       if (x.pontos !== dados.pontos) mudou.push(`pontos → ${dados.pontos}`);
       if ((x.processoId || null) !== dados.processoId) mudou.push('processo');
       if (JSON.stringify(x.etiquetas || []) !== JSON.stringify(dados.etiquetas)) mudou.push('etiquetas');
+      if (tipoDaTarefa(x) !== dados.tipo) mudou.push(`tipo → ${infoTipo(dados.tipo).rotulo}`);
+      if ((x.local || '') !== (dados.local || '')) mudou.push('local');
       Object.assign(x, dados);
       if (mudou.length) anotar(x, eu, `Alterou ${mudou.join(', ')}`, agora);
       mudarSituacao(x, f.coluna, eu, agora);
@@ -208,7 +222,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
   const quando = quandoLocal;
 
   return (
-    <Modal titulo={f.id ? 'Tarefa' : 'Nova tarefa'} aoFechar={aoFechar}>
+    <Modal titulo={f.id ? infoTipo(tipoAtual).rotulo : `Nova ${infoTipo(tipoAtual).rotulo.toLowerCase()}`} aoFechar={aoFechar}>
       {f.id && (
         <div className="abas" role="tablist" style={{ marginBottom: 0 }}>
           <button role="tab" className={aba === 'detalhes' ? 'ativo' : ''} onClick={() => setAba('detalhes')}>Detalhes</button>
@@ -219,7 +233,20 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
 
       {aba === 'detalhes' && (
         <>
-          <Campo rotulo="Título"><input value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} autoFocus={!f.id} placeholder="Ex.: Réplica à contestação" /></Campo>
+          <div className="tipos-tarefa" role="radiogroup" aria-label="Tipo">
+            {TIPOS_TAREFA.filter((x) => x.id !== 'fluxo' || tipoAtual === 'fluxo').map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={tipoAtual === x.id} className={tipoAtual === x.id ? 'ligado' : ''}
+                style={tipoAtual === x.id ? { borderColor: x.cor } : undefined} onClick={() => setF({ ...f, tipo: x.id })} title={x.dica}>
+                <span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={16} /></span>{x.rotulo}
+              </button>
+            ))}
+          </div>
+          <Campo rotulo="Título"><input value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} autoFocus={!f.id} placeholder={tipoAtual === 'audiencia' ? 'Ex.: Audiência de instrução — Maria' : tipoAtual === 'pericia' ? 'Ex.: Perícia médica no INSS — João' : tipoAtual === 'prazo' ? 'Ex.: Contrarrazões ao recurso' : 'Ex.: Réplica à contestação'} /></Campo>
+          {comLocal && (
+            <Campo rotulo={tipoAtual === 'audiencia' ? 'Local ou link da audiência' : 'Local da perícia'}>
+              <input value={f.local || ''} onChange={(e) => setF({ ...f, local: e.target.value })} placeholder={tipoAtual === 'audiencia' ? 'Ex.: Vara Federal de Imperatriz, sala 2, ou o link da sala virtual' : 'Ex.: Agência do INSS de Açailândia'} />
+            </Campo>
+          )}
           <Campo rotulo="Descrição (opcional; use @ para avisar alguém)"><CampoMencao valor={f.descricao || ''} aoMudar={(v) => setF({ ...f, descricao: v })} usuarios={b.usuarios} rows={3} rotulo="Descrição" /></Campo>
           <div className="linha-campos">
             <Campo rotulo="Situação">
@@ -227,7 +254,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
                 {Object.entries(ROTULO_SITUACAO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
               </select>
             </Campo>
-            <Campo rotulo="Prazo"><input type="date" value={f.prazo || ''} onChange={(e) => setF({ ...f, prazo: e.target.value || null })} /></Campo>
+            <Campo rotulo={comLocal ? 'Data' : 'Prazo'}><input type="date" value={f.prazo || ''} onChange={(e) => setF({ ...f, prazo: e.target.value || null })} /></Campo>
             <Campo rotulo="Hora (opcional)"><input type="time" value={f.hora || ''} onChange={(e) => setF({ ...f, hora: e.target.value || null })} disabled={!f.prazo} /></Campo>
             <Campo rotulo="Pontos">
               <select value={f.pontos} onChange={(e) => setF({ ...f, pontos: Number(e.target.value) as Tarefa['pontos'] })}>
@@ -267,7 +294,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
           )}
           {gravada?.criadaEm && (
             <p className="mudo" style={{ margin: 0, fontSize: 12 }}>
-              Criada em {quando(gravada.criadaEm)}{gravada.criadaPor ? ` por ${nomeUsuario(b, gravada.criadaPor)}` : ''}{gravada.origem === 'intimacao' ? ' a partir de uma intimação' : ''}.
+              Criada em {quando(gravada.criadaEm)}{gravada.criadaPor ? ` por ${nomeUsuario(b, gravada.criadaPor)}` : ''}{gravada.origem === 'intimacao' ? ' a partir de uma intimação' : gravada.origem === 'roteiro' ? ' por um fluxo' : ''}.
               {gravada.concluidaEm && ` Concluída em ${dataCurta(gravada.concluidaEm)}.`}
             </p>
           )}
@@ -275,7 +302,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
           <div className="modal-acoes">
             {f.id && <button className="btn perigo" onClick={excluir}>Excluir</button>}
             <button className="btn" onClick={aoFechar}>Cancelar</button>
-            <button className="btn primario" onClick={salvar}>{f.id ? 'Salvar' : 'Criar tarefa'}</button>
+            <button className="btn primario" onClick={salvar}>{f.id ? 'Salvar' : 'Criar'}</button>
           </div>
         </>
       )}

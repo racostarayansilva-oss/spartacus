@@ -20,6 +20,8 @@ setInterval(() => limitador.limpar(), 5 * 60_000).unref();
 const PASTA = join(process.cwd(), 'dist');
 const PORTA = Number(env('PORT')) || 3000;
 const LIMITE_CORPO = 6 * 1024 * 1024; // e-mails dos clientes chegam em base64 (até ~4 MB)
+// Ferramentas de PDF no servidor: arquivo de até 10 MB, que em base64 fica com ~14 MB
+const LIMITE_CORPO_PDF = 15 * 1024 * 1024;
 
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -61,13 +63,13 @@ function configJs(): string {
   return `window.SPARTACUS_CONFIG = ${JSON.stringify(cfg)};\n`;
 }
 
-function lerCorpo(req: IncomingMessage): Promise<any> {
+function lerCorpo(req: IncomingMessage, limite = LIMITE_CORPO): Promise<any> {
   return new Promise((ok, falha) => {
     const partes: Buffer[] = [];
     let total = 0;
     req.on('data', (p: Buffer) => {
       total += p.length;
-      if (total > LIMITE_CORPO) { falha(Object.assign(new Error('Corpo grande demais'), { status: 413 })); req.destroy(); return; }
+      if (total > limite) { falha(Object.assign(new Error('Corpo grande demais'), { status: 413 })); req.destroy(); return; }
       partes.push(p);
     });
     req.on('end', () => {
@@ -101,7 +103,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   url.searchParams.forEach((v, k) => (query[k] = v));
   let corpo: any;
   try {
-    corpo = ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : await lerCorpo(req);
+    corpo = ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : await lerCorpo(req, url.pathname.startsWith('/api/pdf/') ? LIMITE_CORPO_PDF : LIMITE_CORPO);
   } catch (e: any) {
     return json(res, e.status || 400, { erro: e.message });
   }

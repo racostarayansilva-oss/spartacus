@@ -1,21 +1,24 @@
-// Tarefas: quadro (Todas, Hoje, Próximos dias, Fazendo, Concluídas hoje), lista, visão geral, desempenho e etiquetas.
+// Atividades: atividades, prazos, audiências, perícias e fluxos num só lugar.
+// Abas: visão geral, lista, quadro, calendário, desempenho e configurações (etiquetas).
 // Pontos pela complexidade (1, 2, 3, 5, 8) contam para o responsável principal.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { alterar, Banco, nomeCliente, novoId, Tarefa, useBanco } from '../store';
+import { alterar, Banco, Beneficio, nomeCliente, novoId, Tarefa, TipoTarefa, useBanco } from '../store';
 import { diasEntre, hoje, somarDias } from '../lib/datas';
 import {
-  atrasada, COLUNAS_QUADRO, ColunaQuadro, colunaDoQuadro, desempenho, envolvidos, filtrarTarefas, FiltroTarefas, inicioDoMes,
-  moverNoQuadro, ordenarParaQuadro, ROTULO_SITUACAO, resumoTarefas, rotuloPrazo,
+  atrasada, COLUNAS_QUADRO, ColunaQuadro, colunaDoQuadro, contarFiltros, desempenho, envolvidos, filtrarTarefas, infoTipo,
+  inicioDoMes, moverNoQuadro, mudarPrazoPara, NOMES_MESES, ordenarParaQuadro, PERIODOS, PeriodoTarefa, ROTULO_SITUACAO, resumoTarefas, rotuloPrazo,
+  semanasDoMes, tipoDaTarefa, TIPOS_TAREFA,
 } from '../lib/tarefas';
+import { ROTEIROS, tarefasDoRoteiro } from '../lib/automacoes';
 import { CORES_ETIQUETA } from '../lib/dadosIniciais';
 import { Icone } from '../components/icones';
-import { AbaTarefa, Avatares, CartaoTarefa, etiquetasDaTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
+import { AbaTarefa, Avatares, BuscaProcesso, CartaoTarefa, etiquetasDaTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
 import { ChipEtiqueta } from '../components/Etiquetas';
-import { cortar, Paginacao, Segmentos, SoPlano, Stat, TagPlano, Topo, Vazio } from '../components/ui';
+import { Campo, cortar, Modal, Paginacao, Segmentos, SoPlano, Stat, TagPlano, Topo, Vazio } from '../components/ui';
 
-type Aba = 'geral' | 'lista' | 'quadro' | 'desempenho' | 'config';
-const ABAS: [Aba, string][] = [['geral', 'Visão Geral'], ['lista', 'Lista'], ['quadro', 'Quadro'], ['desempenho', 'Desempenho'], ['config', 'Configurações']];
+type Aba = 'geral' | 'lista' | 'quadro' | 'calendario' | 'desempenho' | 'config';
+const ABAS: [Aba, string][] = [['geral', 'Visão geral'], ['lista', 'Lista'], ['quadro', 'Quadro'], ['calendario', 'Calendário'], ['desempenho', 'Desempenho'], ['config', 'Configurações']];
 
 const CHAVE_PESSOA = 'spartacus:tarefas:pessoa';
 function lerPessoa(): string {
@@ -38,10 +41,12 @@ export default function Tarefas() {
   const irPara = (a: Aba) => setParams(a === 'quadro' ? {} : { aba: a }, { replace: true });
 
   const [busca, setBusca] = useState('');
-  const [mostrarBusca, setMostrarBusca] = useState(false);
-  const [mostrarFiltro, setMostrarFiltro] = useState(false);
   const [pessoa, setPessoa] = useState(lerPessoa);
   const [etiqueta, setEtiqueta] = useState('');
+  const [periodo, setPeriodo] = useState<PeriodoTarefa | ''>('');
+  const [tipo, setTipo] = useState<TipoTarefa | ''>('');
+  const [menuNova, setMenuNova] = useState(false);
+  const [fluxo, setFluxo] = useState(false);
   // Link direto da Área de trabalho e da busca: ?tarefa=id abre a atividade; ?nova=1 abre uma nova
   const [aberta, setAberta] = useState<{ t: Partial<Tarefa>; aba: AbaTarefa } | null>(() => {
     const t = b.tarefas.find((x) => x.id === params.get('tarefa'));
@@ -51,10 +56,13 @@ export default function Tarefas() {
 
   useEffect(() => { try { localStorage.setItem(CHAVE_PESSOA, pessoa); } catch { /* sem armazenamento */ } }, [pessoa]);
 
-  const filtro: FiltroTarefas = { busca, pessoa, etiqueta, usuarioAtualId: b.config.usuarioAtualId };
-  const extra = useMemo(() => textoDoProcesso(b), [b.processos, b.clientes]);
-  const lista = useMemo(() => filtrarTarefas(b.tarefas, filtro, extra), [b.tarefas, busca, pessoa, etiqueta, b.config.usuarioAtualId, extra]);
   const h = hoje();
+  const extra = useMemo(() => textoDoProcesso(b), [b.processos, b.clientes]);
+  // Base: busca, pessoa e etiqueta. Os botões de período e tipo filtram por cima e mostram a contagem da base.
+  const base = useMemo(() => filtrarTarefas(b.tarefas, { busca, pessoa, etiqueta, usuarioAtualId: b.config.usuarioAtualId }, extra),
+    [b.tarefas, busca, pessoa, etiqueta, b.config.usuarioAtualId, extra]);
+  const contagem = useMemo(() => contarFiltros(base, h), [base, h]);
+  const lista = useMemo(() => (periodo || tipo ? filtrarTarefas(base, { periodo: periodo || undefined, tipo: tipo || undefined, hoje: h }) : base), [base, periodo, tipo, h]);
   const r = resumoTarefas(lista, h);
 
   // Alertas do escritório (os números vermelhos da barra)
@@ -63,67 +71,264 @@ export default function Tarefas() {
   const audiencias = b.audiencias.filter((a) => a.data >= h && diasEntre(h, a.data) <= 7 && (!a.clienteContatado || !a.testemunhasConfirmadas)).length;
 
   const abrir = (t: Partial<Tarefa>, a: AbaTarefa = 'detalhes') => setAberta({ t, aba: a });
-  const filtrosAtivos = (pessoa !== '' ? 1 : 0) + (etiqueta ? 1 : 0);
+  const nova = (tp: TipoTarefa, extraT: Partial<Tarefa> = {}) => {
+    setMenuNova(false);
+    if (tp === 'fluxo') return setFluxo(true);
+    abrir(novaTarefa(b, { tipo: tp, pontos: tp === 'audiencia' || tp === 'pericia' ? 3 : 2, ...extraT }));
+  };
+  const filtrosAtivos = (etiqueta ? 1 : 0) + (periodo ? 1 : 0) + (tipo ? 1 : 0) + (busca ? 1 : 0);
+  const limpar = () => { setBusca(''); setEtiqueta(''); setPeriodo(''); setTipo(''); };
 
   return (
     <>
-      <Topo titulo="Tarefas" subtitulo="Arraste os cartões entre as colunas. Pontos pela complexidade: 1, 2, 3, 5 ou 8.">
-        <button className="btn primario" onClick={() => abrir(novaTarefa(b))}>+ Nova tarefa</button>
+      <Topo titulo="Atividades" subtitulo="Atividades, prazos, audiências, perícias e fluxos da equipe. Arraste os cartões entre colunas ou dias.">
+        <div className="menu-nova">
+          <button className="btn primario" onClick={() => setMenuNova(!menuNova)} aria-expanded={menuNova} aria-haspopup="menu">+ Nova ▾</button>
+          {menuNova && (
+            <>
+              <div className="menu-nova-fundo" onClick={() => setMenuNova(false)} />
+              <div className="menu-nova-lista" role="menu">
+                {TIPOS_TAREFA.map((x) => (
+                  <button key={x.id} role="menuitem" onClick={() => nova(x.id)}>
+                    <span className="tipo-icone" style={{ color: x.cor }}><Icone nome={x.icone} tamanho={18} /></span>
+                    <span><strong>{x.id === 'fluxo' ? 'Aplicar fluxo' : x.rotulo}</strong><small>{x.dica}</small></span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </Topo>
 
       <div className="resumo-chips">
         <span className="chip-resumo" title="Concluídas neste mês"><Icone nome="feito" tamanho={18} /><b className="num">{r.finalizadas}</b> Finalizadas</span>
         <span className="chip-resumo" title="Ainda não concluídas"><Icone nome="relogio" tamanho={18} /><b className="num">{r.pendentes}</b> Pendentes</span>
         <span className="chip-resumo" title="Pontos das tarefas concluídas neste mês"><Icone nome="pontos" tamanho={18} /><b className="num">{r.pontos.toLocaleString('pt-BR')}</b> Pontos</span>
-        {r.atrasadas > 0 && <span className="chip-resumo alerta"><b className="num">{r.atrasadas}</b> Atrasadas</span>}
       </div>
-
-      <div className="barra-ferramentas">
-        <button className={`btn fantasma${mostrarBusca || busca ? ' ligado' : ''}`} onClick={() => setMostrarBusca(!mostrarBusca)}><Icone nome="busca" tamanho={17} />Buscar</button>
-        <button className={`btn fantasma${mostrarFiltro || filtrosAtivos ? ' ligado' : ''}`} onClick={() => setMostrarFiltro(!mostrarFiltro)}>
-          <Icone nome="filtro" tamanho={17} />Filtrar{filtrosAtivos > 0 && <span className="contador-filtro num">{filtrosAtivos}</span>}
-        </button>
-        <span className="separador" />
-        <Link to="/controladoria" className="icone-alerta" title="Intimações sem tratar"><Icone nome="caixa" tamanho={20} />{intimacoes > 0 && <span className="bolha num">{intimacoes}</span>}</Link>
-        <Link to="/agenda" className="icone-alerta" title="Prazos vencendo hoje ou vencidos"><Icone nome="alvo" tamanho={20} />{prazos > 0 && <span className="bolha num">{prazos}</span>}</Link>
-        <Link to="/painel" className="icone-alerta" title="Audiências nos próximos 7 dias sem contato"><Icone nome="martelo" tamanho={20} />{audiencias > 0 && <span className="bolha num">{audiencias}</span>}</Link>
-        <button className="icone-alerta" title="Configurações das tarefas" onClick={() => irPara('config')}><Icone nome="config" tamanho={20} /></button>
-      </div>
-
-      {(mostrarBusca || busca) && (
-        <div className="flex" style={{ marginBottom: 12 }}>
-          <input autoFocus placeholder="Buscar por título, descrição, cliente ou número do processo…" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: '1 1 280px', maxWidth: 560 }} />
-          {busca && <button className="btn pequeno" onClick={() => setBusca('')}>Limpar</button>}
-        </div>
-      )}
-      {mostrarFiltro && (
-        <div className="flex" style={{ marginBottom: 12 }}>
-          <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} style={{ width: 'auto' }} aria-label="Pessoa">
-            <option value="eu">Minhas tarefas</option>
-            <option value="">Toda a equipe</option>
-            {b.usuarios.filter((u) => u.papel !== 'cliente').map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
-          </select>
-          <select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} style={{ width: 'auto' }} aria-label="Etiqueta">
-            <option value="">Etiqueta: todas</option>
-            {(b.config.etiquetasTarefa || []).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-          </select>
-          {filtrosAtivos > 0 && <button className="btn pequeno" onClick={() => { setPessoa(''); setEtiqueta(''); }}>Limpar filtros</button>}
-        </div>
-      )}
-      {!mostrarFiltro && pessoa === 'eu' && <p className="mudo" style={{ margin: '0 0 10px', fontSize: 13 }}>Mostrando <strong>suas tarefas</strong>. Use <em>Filtrar</em> para ver a equipe toda.</p>}
 
       <div className="abas" role="tablist">
         {ABAS.map(([a, rotulo]) => <button key={a} role="tab" className={aba === a ? 'ativo' : ''} onClick={() => irPara(a)}>{rotulo}</button>)}
       </div>
 
+      {aba !== 'desempenho' && aba !== 'config' && (
+        <>
+          <div className="barra-atividades">
+            <label className="busca-atividades">
+              <Icone nome="busca" tamanho={17} />
+              <input placeholder="Buscar por título, cliente, processo ou local…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+              {busca && <button type="button" className="limpar-busca" onClick={() => setBusca('')} aria-label="Limpar busca">✕</button>}
+            </label>
+            <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} aria-label="Pessoa">
+              <option value="eu">Minhas tarefas</option>
+              <option value="">Toda a equipe</option>
+              {b.usuarios.filter((u) => u.papel !== 'cliente').map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            </select>
+            <select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} aria-label="Etiqueta">
+              <option value="">Etiqueta</option>
+              {(b.config.etiquetasTarefa || []).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select>
+            <span className="separador" />
+            <Link to="/controladoria" className="icone-alerta" title="Intimações sem tratar"><Icone nome="caixa" tamanho={20} />{intimacoes > 0 && <span className="bolha num">{intimacoes}</span>}</Link>
+            <Link to="/agenda" className="icone-alerta" title="Prazos vencendo hoje ou vencidos"><Icone nome="alvo" tamanho={20} />{prazos > 0 && <span className="bolha num">{prazos}</span>}</Link>
+            <Link to="/painel" className="icone-alerta" title="Audiências nos próximos 7 dias sem contato"><Icone nome="martelo" tamanho={20} />{audiencias > 0 && <span className="bolha num">{audiencias}</span>}</Link>
+            <button className="icone-alerta" title="Etiquetas e configurações" onClick={() => irPara('config')}><Icone nome="config" tamanho={20} /></button>
+          </div>
+
+          <div className="chips-filtro" role="group" aria-label="Filtros rápidos">
+            {PERIODOS.map((p) => (
+              <button key={p.id} className={`chip-filtro${periodo === p.id ? ' ligado' : ''}${p.id === 'atrasadas' && contagem.periodo.atrasadas ? ' alerta' : ''}`}
+                onClick={() => setPeriodo(periodo === p.id ? '' : p.id)} aria-pressed={periodo === p.id}>
+                {p.rotulo}<span className="num">{contagem.periodo[p.id]}</span>
+              </button>
+            ))}
+            <span className="chips-divisor" />
+            {TIPOS_TAREFA.map((x) => (
+              <button key={x.id} className={`chip-filtro${tipo === x.id ? ' ligado' : ''}`} onClick={() => setTipo(tipo === x.id ? '' : x.id)} aria-pressed={tipo === x.id}>
+                <span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={15} /></span>{x.plural}<span className="num">{contagem.tipo[x.id]}</span>
+              </button>
+            ))}
+            {filtrosAtivos > 0 && <button className="btn pequeno fantasma" onClick={limpar}>Limpar filtros</button>}
+          </div>
+          {pessoa === 'eu' && <p className="mudo" style={{ margin: '0 0 10px', fontSize: 13 }}>Mostrando <strong>suas atividades</strong>. Escolha <em>Toda a equipe</em> para ver todos.</p>}
+        </>
+      )}
+
       {aba === 'geral' && <VisaoGeral b={b} lista={lista} aoAbrir={abrir} />}
       {aba === 'lista' && <ListaTarefas b={b} lista={lista} aoAbrir={abrir} />}
       {aba === 'quadro' && <Quadro b={b} lista={lista} aoAbrir={abrir} />}
+      {aba === 'calendario' && (
+        <Calendario b={b} lista={lista} pessoa={pessoa} tipo={tipo} periodo={periodo} aoAbrir={abrir}
+          aoNova={(dia) => nova(tipo && tipo !== 'fluxo' ? tipo : 'atividade', { prazo: dia })} />
+      )}
       {aba === 'desempenho' && <Desempenho b={b} />}
       {aba === 'config' && <ConfigTarefas b={b} />}
 
       {aberta && <ModalTarefa key={aberta.t.id || 'nova'} tarefa={aberta.t} abaInicial={aberta.aba} aoFechar={() => setAberta(null)} />}
+      {fluxo && <ModalFluxo b={b} aoFechar={() => setFluxo(false)} />}
     </>
+  );
+}
+
+// ---------- Calendário ----------
+
+interface ItemDia { id: string; titulo: string; hora?: string | null; cor: string; icone: string; tarefa?: Tarefa; link?: string; feito?: boolean }
+
+function Calendario({ b, lista, pessoa, tipo, periodo, aoAbrir, aoNova }: {
+  b: Banco; lista: Tarefa[]; pessoa: string; tipo: TipoTarefa | ''; periodo: PeriodoTarefa | ''; aoAbrir: AoAbrir; aoNova: (dia: string) => void;
+}) {
+  const h = hoje();
+  const [mes, setMes] = useState(() => ({ ano: Number(h.slice(0, 4)), mes: Number(h.slice(5, 7)) }));
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const semanas = useMemo(() => semanasDoMes(mes.ano, mes.mes), [mes]);
+  const chaveMes = `${mes.ano}-${String(mes.mes).padStart(2, '0')}`;
+
+  // Prazos da agenda e audiências marcadas entram no calendário (só leitura; abrem a Agenda)
+  const eu = b.config.usuarioAtualId;
+  const daPessoa = (id?: string) => pessoa === '' || (pessoa === 'eu' ? id === eu : id === pessoa);
+  const porDia = useMemo(() => {
+    const m = new Map<string, ItemDia[]>();
+    const por = (d: string, it: ItemDia) => { if (!m.has(d)) m.set(d, []); m.get(d)!.push(it); };
+    for (const t of lista) {
+      if (!t.prazo) continue;
+      const i = infoTipo(tipoDaTarefa(t));
+      por(t.prazo, { id: t.id, titulo: t.titulo, hora: t.hora, cor: i.cor, icone: i.icone, tarefa: t, feito: t.coluna === 'concluido' });
+    }
+    if (!periodo) {
+      if (!tipo || tipo === 'prazo') {
+        for (const c of b.compromissos) {
+          if (c.origem === 'audiencia' || !daPessoa(c.responsavelId)) continue;
+          // O prazo gerado pela Controladoria já tem tarefa; não repete
+          if (b.tarefas.some((t) => t.prazo === c.data && t.processoId && t.processoId === c.processoId && tipoDaTarefa(t) === 'prazo')) continue;
+          por(c.data, { id: `c-${c.id}`, titulo: c.titulo, cor: 'var(--vermelho)', icone: 'alvo', link: '/agenda', feito: c.status === 'concluido' });
+        }
+      }
+      if (!tipo || tipo === 'audiencia') {
+        for (const a of b.audiencias) {
+          const p = b.processos.find((x) => x.id === a.processoId);
+          if (p && !daPessoa(p.responsavelId)) continue;
+          por(a.data, { id: `a-${a.id}`, titulo: `Audiência — ${p ? nomeCliente(b, p.clienteId) : 'processo'}`, hora: a.hora, cor: 'var(--primario)', icone: 'martelo', link: '/agenda' });
+        }
+      }
+    }
+    for (const its of m.values()) its.sort((x, y) => (x.hora || '99').localeCompare(y.hora || '99') || x.titulo.localeCompare(y.titulo));
+    return m;
+  }, [lista, b.compromissos, b.audiencias, b.processos, b.tarefas, pessoa, tipo, periodo]);
+
+  const andar = (n: number) => setMes(({ ano, mes: m }) => {
+    const x = m - 1 + n;
+    return { ano: ano + Math.floor(x / 12), mes: ((x % 12) + 12) % 12 + 1 };
+  });
+  const soltar = (dia: string) => {
+    if (arrastando) alterar((db) => { const t = db.tarefas.find((x) => x.id === arrastando); if (t && t.prazo !== dia) mudarPrazoPara(t, dia, db.config.usuarioAtualId, new Date().toISOString()); });
+    setArrastando(null);
+    setSobre(null);
+  };
+  const doMes = [...porDia.entries()].filter(([d]) => d.startsWith(chaveMes)).reduce((n, [, its]) => n + its.length, 0);
+  const semPrazo = lista.filter((t) => !t.prazo && t.coluna !== 'concluido').length;
+
+  const Item = ({ it }: { it: ItemDia }) => {
+    const conteudo = (
+      <>
+        <span className="cal-icone" style={{ color: it.cor }}><Icone nome={it.icone} tamanho={13} /></span>
+        {it.hora && <span className="num cal-hora">{it.hora}</span>}
+        <span className="cal-titulo">{it.titulo}</span>
+      </>
+    );
+    const classe = `cal-item${it.feito ? ' feito' : ''}${it.tarefa && atrasada(it.tarefa, h) ? ' vencida' : ''}`;
+    if (it.link) return <Link to={it.link} className={classe} style={{ borderLeftColor: it.cor }} title={`${it.titulo} (abre a Agenda)`}>{conteudo}</Link>;
+    return (
+      <button type="button" className={classe} style={{ borderLeftColor: it.cor }} title={it.titulo} draggable
+        onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setArrastando(it.id); }} onDragEnd={() => { setArrastando(null); setSobre(null); }}
+        onClick={(e) => { e.stopPropagation(); aoAbrir(it.tarefa!); }}>
+        {conteudo}
+      </button>
+    );
+  };
+
+  const MAX = 3;
+  return (
+    <div className="cartao calendario">
+      <div className="cal-cab">
+        <div className="flex" style={{ gap: 6 }}>
+          <button className="btn pequeno" onClick={() => andar(-1)} aria-label="Mês anterior">‹</button>
+          <button className="btn pequeno" onClick={() => setMes({ ano: Number(h.slice(0, 4)), mes: Number(h.slice(5, 7)) })}>Hoje</button>
+          <button className="btn pequeno" onClick={() => andar(1)} aria-label="Próximo mês">›</button>
+        </div>
+        <h3>{NOMES_MESES[mes.mes - 1]} de {mes.ano}</h3>
+        <span className="mudo num" style={{ fontSize: 13 }}>{doMes} no mês{semPrazo ? ` · ${semPrazo} sem prazo` : ''}</span>
+      </div>
+      <div className="cal-grade" role="grid">
+        {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((d) => <div key={d} className="cal-semana-dia" role="columnheader">{d}</div>)}
+        {semanas.flat().map((dia) => {
+          const its = porDia.get(dia) || [];
+          const expandido = aberto === dia;
+          const visiveis = expandido ? its : its.slice(0, MAX);
+          const fora = !dia.startsWith(chaveMes);
+          return (
+            <div key={dia} role="gridcell"
+              className={`cal-dia${fora ? ' fora' : ''}${dia === h ? ' hoje' : ''}${sobre === dia ? ' sobre' : ''}${dia < h ? ' passado' : ''}`}
+              onDragOver={(e) => { if (!arrastando) return; e.preventDefault(); if (sobre !== dia) setSobre(dia); }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSobre(null); }}
+              onDrop={() => soltar(dia)}>
+              <div className="cal-dia-cab">
+                <span className="num cal-numero">{Number(dia.slice(8))}</span>
+                <button className="cal-mais" onClick={() => aoNova(dia)} title={`Nova atividade em ${dia.split('-').reverse().join('/')}`} aria-label="Nova atividade neste dia">+</button>
+              </div>
+              {visiveis.map((it) => <Item key={it.id} it={it} />)}
+              {its.length > MAX && (
+                <button className="cal-ver" onClick={() => setAberto(expandido ? null : dia)}>{expandido ? 'Mostrar menos' : `+${its.length - MAX} mais`}</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="cal-legenda">
+        {TIPOS_TAREFA.map((x) => <span key={x.id}><span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={14} /></span>{x.plural}</span>)}
+        <span className="mudo">Arraste uma atividade para outro dia para mudar o prazo. Prazos da agenda e audiências abrem a Agenda.</span>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Aplicar fluxo (roteiro de passos) a um processo ----------
+
+function ModalFluxo({ b, aoFechar }: { b: Banco; aoFechar: () => void }) {
+  const [processoId, setProcessoId] = useState<string | null>(null);
+  const p = b.processos.find((x) => x.id === processoId);
+  const cliente = p ? b.clientes.find((c) => c.id === p.clienteId) : undefined;
+  const [escolhido, setEscolhido] = useState<Beneficio | ''>('');
+  const roteiro: Beneficio = escolhido || cliente?.beneficio || 'outro';
+  const opcoes = { hoje: hoje(), agora: new Date().toISOString(), usuarioId: b.config.usuarioAtualId, nomeCliente: cliente?.nome };
+  const novas = p ? tarefasDoRoteiro(p, roteiro, b.tarefas, opcoes) : [];
+  const passos = ROTEIROS[roteiro].passos;
+
+  const aplicar = () => {
+    if (!p) return;
+    alterar((db) => { db.tarefas.push(...tarefasDoRoteiro(p, roteiro, db.tarefas, { ...opcoes, agora: new Date().toISOString() }).map((t) => ({ ...t, tipo: 'fluxo' as const }))); });
+    aoFechar();
+  };
+
+  return (
+    <Modal titulo="Aplicar fluxo a um processo" aoFechar={aoFechar}>
+      <p className="mudo" style={{ marginTop: 0 }}>O fluxo cria, de uma vez, as atividades de cada passo do caso, com prazo contado a partir de hoje e para o responsável do processo.</p>
+      <Campo rotulo="Processo"><BuscaProcesso b={b} valor={processoId} aoMudar={setProcessoId} /></Campo>
+      <Campo rotulo="Fluxo">
+        <select value={roteiro} onChange={(e) => setEscolhido(e.target.value as Beneficio)}>
+          {(Object.keys(ROTEIROS) as Beneficio[]).map((k) => <option key={k} value={k}>{ROTEIROS[k].nome}{cliente?.beneficio === k ? ' (benefício do cliente)' : ''}</option>)}
+        </select>
+      </Campo>
+      <ol className="passos-fluxo">
+        {passos.map((x, n) => <li key={n}><span>{x.titulo}</span><span className="mudo num">+{x.dias} dia(s) · {x.pontos} pt</span></li>)}
+      </ol>
+      {p && !novas.length && <div className="aviso">Este processo já tem os passos deste fluxo.</div>}
+      {p && novas.length > 0 && novas.length < passos.length && <p className="mudo" style={{ fontSize: 13 }}>{passos.length - novas.length} passo(s) já existem neste processo e não serão repetidos.</p>}
+      <div className="modal-acoes">
+        <button className="btn" onClick={aoFechar}>Cancelar</button>
+        <button className="btn primario" onClick={aplicar} disabled={!p || !novas.length}>{p ? `Criar ${novas.length} atividade(s)` : 'Escolha o processo'}</button>
+      </div>
+    </Modal>
   );
 }
 

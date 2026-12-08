@@ -1,5 +1,7 @@
 // Cadastro do cliente (novo ou edição). O corretor pode ser cadastrado aqui mesmo, sem sair do formulário.
 import { InputHTMLAttributes, useState } from 'react';
+import { aplicarCep } from '../../lib/cep';
+import CampoCep from '../CampoCep';
 import { alterar, Beneficio, Cliente, novoId, useBanco } from '../../store';
 import { cpfValido, formatarCpf, somenteDigitos } from '../../lib/cpf';
 import { hoje } from '../../lib/datas';
@@ -84,14 +86,13 @@ export default function FormCliente({ cliente, aoFechar, aoSalvar }: { cliente?:
         <div className="form-grade">
           {campo('telefone', 'Telefone / WhatsApp', { inputMode: 'tel' })}
           {campo('email', 'E-mail', { type: 'email' })}
+          <CampoCep valor={f.cep} aoMudar={(cep) => mudar({ cep })} aoAchar={(e) => setF((x) => aplicarCep(x, e))} />
+          <div />
           <div className="span-2">{campo('endereco', 'Endereço')}</div>
           {campo('numero', 'Nº')}
           {campo('bairro', 'Bairro')}
           {campo('cidade', 'Cidade')}
-          <div className="form-grade-uf">
-            {campo('uf', 'UF', { maxLength: 2, style: { textTransform: 'uppercase' } })}
-            {campo('cep', 'CEP', { inputMode: 'numeric' })}
-          </div>
+          {campo('uf', 'UF', { maxLength: 2, style: { textTransform: 'uppercase' } })}
         </div>
       </section>
 

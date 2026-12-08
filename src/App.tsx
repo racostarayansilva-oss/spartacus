@@ -26,7 +26,11 @@ import Documentos from './pages/Documentos';
 import Ditado from './pages/Ditado';
 import Producao from './pages/Producao';
 import AreaTrabalho from './pages/AreaTrabalho';
-import FerramentaPdf from './pages/FerramentaPdf';
+import FerramentaPdf, { type TipoFerramenta } from './pages/FerramentaPdf';
+import FerramentasPdf from './pages/FerramentasPdf';
+import OrganizarPdf from './pages/OrganizarPdf';
+import EditorPdf from './pages/EditorPdf';
+import { FERRAMENTAS_PDF } from './lib/ferramentasPdf';
 import IndicadoresCnis from './pages/IndicadoresCnis';
 import EmailsClientes from './pages/EmailsClientes';
 import DiretorioSenhas from './pages/DiretorioSenhas';
@@ -176,10 +180,14 @@ function Aplicativo() {
               <Route path="/" element={<AreaTrabalho />} />
               <Route path="/painel" element={<Painel />} />
               <Route path="/ferramentas/cnis" element={<IndicadoresCnis />} />
-              <Route path="/ferramentas/comprimir" element={<FerramentaPdf key="comprimir" tipo="comprimir" />} />
-              <Route path="/ferramentas/dividir" element={<FerramentaPdf key="dividir" tipo="dividir" />} />
-              <Route path="/ferramentas/imagens" element={<FerramentaPdf key="imagens" tipo="imagens" />} />
-              <Route path="/ferramentas/juntar" element={<FerramentaPdf key="juntar" tipo="juntar" />} />
+              <Route path="/ferramentas/pdf" element={<FerramentasPdf />} />
+              {FERRAMENTAS_PDF.map((f) => (
+                <Route key={f.id} path={`/ferramentas/${f.id}`} element={
+                  f.tela === 'organizar' ? <OrganizarPdf key={f.id} />
+                    : f.tela === 'editor' ? <EditorPdf key={f.id} modo={f.id as 'assinar' | 'tarjar'} />
+                      : <FerramentaPdf key={f.id} tipo={f.id as TipoFerramenta} />
+                } />
+              ))}
               <Route path="/controladoria" element={<Controladoria />} />
               <Route path="/agenda" element={<Agenda />} />
               <Route path="/processos" element={<Processos />} />

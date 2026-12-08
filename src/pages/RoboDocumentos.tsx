@@ -6,6 +6,8 @@ import { useBanco, Cliente } from '../store';
 import { MODELOS, preencher, Modelo } from '../lib/modelos';
 import { documentoHtml, imprimirDocumento } from '../lib/modelosEstilo';
 import { useDadosDocumento } from '../dadosDocumento';
+import CampoCep from '../components/CampoCep';
+import { aplicarCep } from '../lib/cep';
 
 type Extras = { honorarios?: string };
 
@@ -82,7 +84,9 @@ export default function RoboDocumentos({ aoVoltar }: { aoVoltar: () => void }) {
             {campo('bairro', 'Bairro')}
             {campo('cidade', 'Cidade')}
             {campo('uf', 'UF')}
-            {campo('cep', 'CEP', 2)}
+            <div style={{ gridColumn: 'span 2' }}>
+              <CampoCep valor={dados.cep} aoMudar={(cep) => setDados((x) => ({ ...x, cep }))} aoAchar={(e) => setDados((x) => aplicarCep(x, e))} />
+            </div>
             {precisaHonorarios && campo('honorarios', 'Honorários (valor ou %)', 2)}
           </div>
         </div>

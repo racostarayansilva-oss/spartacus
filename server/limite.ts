@@ -8,7 +8,7 @@ export interface Regra { nome: string; maximo: number; janelaMs: number }
 export const REGRAS: [RegExp, Regra][] = [
   [/^contratar$/, { nome: 'contratar', maximo: 5, janelaMs: 10 * 60_000 }],
   [/^cpf$/, { nome: 'cpf', maximo: 10, janelaMs: 60_000 }],
-  [/^documentos\/pdf$/, { nome: 'pdf', maximo: 10, janelaMs: 60_000 }],
+  [/^(documentos\/pdf$|pdf\/)/, { nome: 'pdf', maximo: 10, janelaMs: 60_000 }],
   [/^ia\//, { nome: 'ia', maximo: 20, janelaMs: 60_000 }],
   [/^publicacoes/, { nome: 'publicacoes', maximo: 30, janelaMs: 60_000 }],
   [/^equipe\/contas$/, { nome: 'contas', maximo: 20, janelaMs: 10 * 60_000 }],
