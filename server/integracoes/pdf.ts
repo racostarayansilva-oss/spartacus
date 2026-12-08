@@ -6,7 +6,7 @@
 //   desbloquear  tira a senha de um PDF, sabendo a senha                  (qpdf)
 //   reparar      reescreve um PDF corrompido ou mal formado               (qpdf)
 // Uma conversão por vez, cada uma em pasta e perfil próprios (nada sobra entre arquivos de clientes diferentes).
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -92,15 +92,28 @@ export function planejar(p: PedidoPdf, bytes: Buffer): Plano {
   };
 }
 
+/** Roda o programa no próprio grupo de processos: no tempo esgotado, mata o grupo inteiro
+ *  (o soffice é um script que abre o soffice.bin; matar só o script deixaria o LibreOffice rodando). */
 function rodar(cmd: string, args: string[], timeout: number, codigosOk: number[]): Promise<void> {
   return new Promise((ok, falha) => {
-    execFile(cmd, args, { timeout }, (erro, _out, saidaErro) => {
-      const codigo = erro ? (typeof (erro as any).code === 'number' ? (erro as any).code : -1) : 0;
-      if (!erro || codigosOk.includes(codigo)) return ok();
-      if ((erro as any).code === 'ENOENT') return falha(new ErroApi(503, 'Esta conversão ainda não está instalada no servidor.'));
-      const msg = String(saidaErro || erro.message);
-      if (/invalid password/i.test(msg)) return falha(new ErroApi(400, 'Senha incorreta.'));
-      falha(new ErroApi(502, 'Não foi possível converter este arquivo.', msg.slice(0, 300)));
+    let saidaErro = '';
+    let estourou = false;
+    const filho = spawn(cmd, args, { detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe'] });
+    filho.stderr?.on('data', (d) => { if (saidaErro.length < 4000) saidaErro += String(d); });
+    const relogio = setTimeout(() => {
+      estourou = true;
+      try { if (filho.pid) process.kill(process.platform === 'win32' ? filho.pid : -filho.pid, 'SIGKILL'); } catch { /* já terminou */ }
+    }, timeout);
+    filho.on('error', (erro: NodeJS.ErrnoException) => {
+      clearTimeout(relogio);
+      falha(erro.code === 'ENOENT' ? new ErroApi(503, 'Esta conversão ainda não está instalada no servidor.') : new ErroApi(502, 'Não foi possível converter este arquivo.', erro.message));
+    });
+    filho.on('close', (codigo) => {
+      clearTimeout(relogio);
+      if (estourou) return falha(new ErroApi(504, 'O arquivo demorou demais para converter. Tente um arquivo menor.'));
+      if (codigo !== null && codigosOk.includes(codigo)) return ok();
+      if (/invalid password/i.test(saidaErro)) return falha(new ErroApi(400, 'Senha incorreta.'));
+      falha(new ErroApi(502, 'Não foi possível converter este arquivo.', saidaErro.slice(0, 300)));
     });
   });
 }

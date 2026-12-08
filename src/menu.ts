@@ -43,13 +43,17 @@ export const SO_ADMIN = new Set(['/integracoes', '/senhas']);
 /** No celular a barra de baixo mostra só os mais usados; o restante fica na Área de trabalho. */
 export const MENU_MOVEL = ['/', '/processos', '/tarefas', '/agenda', '/clientes', '/controladoria'];
 
+/** Páginas que fazem parte de outro módulo: desligar o módulo pai também as desliga. */
+const MODULO_PAI: Record<string, string> = { '/audiencias': '/tarefas', '/pericias': '/tarefas', '/fluxos': '/tarefas' };
+const comFilhos = (desligados: string[]) => [...desligados, ...Object.keys(MODULO_PAI).filter((r) => desligados.includes(MODULO_PAI[r]))];
+
 /** Itens que a pessoa vê: tira os módulos desligados pela plataforma e os de administrador. */
 export function menuVisivel(desligados: string[] = [], administrador: boolean): ItemMenu[] {
-  const off = new Set(desligados);
+  const off = new Set(comFilhos(desligados));
   return MENU.filter(([to]) => !off.has(to) && (!SO_ADMIN.has(to) || administrador));
 }
 
 /** Rota liberada para este escritório (rotas internas como /processos/123 seguem o módulo pai). */
 export function rotaLiberada(caminho: string, desligados: string[] = []): boolean {
-  return !desligados.some((d) => d !== '/' && (caminho === d || caminho.startsWith(d + '/')));
+  return !comFilhos(desligados).some((d) => d !== '/' && (caminho === d || caminho.startsWith(d + '/')));
 }

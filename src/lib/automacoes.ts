@@ -322,25 +322,29 @@ export const ROTEIROS: Record<Beneficio, { nome: string; passos: PassoRoteiro[] 
   ] },
 };
 
-/** Tarefas do roteiro que ainda não existem no processo (cada passo é identificado pelo id fixo). */
+/** Tarefas do roteiro que ainda não existem no processo. Cada passo é identificado por "roteiro:n" (campo roteiro)
+ *  e pelo id fixo; com dois roteiros no mesmo processo, o segundo ganha ids próprios em vez de ser pulado. */
 export function tarefasDoRoteiro(
   processo: Pick<Processo, 'id' | 'responsavelId'>,
   beneficio: Beneficio | undefined,
-  existentes: Pick<Tarefa, 'id'>[],
+  existentes: Pick<Tarefa, 'id' | 'processoId' | 'roteiro'>[],
   o: { hoje: DataISO; agora: string; usuarioId: string; nomeCliente?: string },
 ): Tarefa[] {
   const roteiro = ROTEIROS[beneficio || 'outro'] || ROTEIROS.outro;
   const ids = new Set(existentes.map((t) => t.id));
+  const chave = beneficio && ROTEIROS[beneficio] ? beneficio : 'outro';
+  const feitos = new Set(existentes.filter((t) => t.processoId === processo.id && t.roteiro).map((t) => t.roteiro));
   return roteiro.passos.map((p, n) => {
-    const id = `rot-${processo.id}-${n}`;
+    const simples = `rot-${processo.id}-${n}`;
+    const id = ids.has(simples) && !feitos.has(`${chave}:${n}`) ? `rot-${processo.id}-${chave}-${n}` : simples;
     return {
       id, titulo: `${p.titulo}${o.nomeCliente ? ` — ${o.nomeCliente}` : ''}`, responsavelId: processo.responsavelId, pontos: p.pontos,
       coluna: 'afazer' as const, processoId: processo.id, prazo: somarDias(o.hoje, p.dias),
       descricao: `${roteiro.nome}: passo ${n + 1} de ${roteiro.passos.length}.${p.descricao ? `\n\n${p.descricao}` : ''}`,
-      etiquetas: [], origem: 'roteiro' as const, roteiro: `${beneficio || 'outro'}:${n}`, criadaEm: o.agora, criadaPor: o.usuarioId,
+      etiquetas: [], origem: 'roteiro' as const, roteiro: `${chave}:${n}`, criadaEm: o.agora, criadaPor: o.usuarioId,
       historico: [{ em: o.agora, usuarioId: o.usuarioId, texto: `Criada pelo roteiro "${roteiro.nome}"` }],
     };
-  }).filter((t) => !ids.has(t.id));
+  }).filter((t) => !ids.has(t.id) && !feitos.has(t.roteiro));
 }
 
 // ---------- A15: agenda em iCalendar ----------

@@ -54,7 +54,13 @@ export const textoDesenhavel = (s: string) => Array.from(String(s || '')).filter
 
 /** Ponto da página onde o texto entra, respeitando o giro (o texto sai sempre "em pé" para quem lê). */
 function posicionar(pg: PDFPage, ondeX: 'esquerda' | 'centro' | 'direita', ondeY: 'topo' | 'base', larguraTexto: number, margem: number) {
-  const { width, height } = pg.getSize();
+  // Caixa visível (CropBox), que pode não começar em 0,0 nem ter o tamanho da MediaBox (comum em escaneados)
+  const { x: ox, y: oy, width, height } = pg.getCropBox();
+  const p = posicionarNaCaixa(pg, ondeX, ondeY, larguraTexto, margem, width, height);
+  return { ...p, x: p.x + ox, y: p.y + oy };
+}
+
+function posicionarNaCaixa(pg: PDFPage, ondeX: 'esquerda' | 'centro' | 'direita', ondeY: 'topo' | 'base', larguraTexto: number, margem: number, width: number, height: number) {
   const giro = normalizarGiro(pg.getRotation().angle);
   const [W, H] = giro === 90 || giro === 270 ? [height, width] : [width, height];
   const x = ondeX === 'esquerda' ? margem : ondeX === 'direita' ? W - margem - larguraTexto : (W - larguraTexto) / 2;
@@ -96,15 +102,15 @@ export async function marcaDagua(bytes: Uint8Array, o: OpcoesMarca): Promise<Uin
   const doc = await abrirPdf(bytes);
   const fonte = await doc.embedFont(StandardFonts.HelveticaBold);
   for (const pg of doc.getPages()) {
-    const { width, height } = pg.getSize();
+    const { x: ox, y: oy, width, height } = pg.getCropBox();
     // Diminui a letra se o texto não couber na diagonal da página
     const diag = o.diagonal ? Math.hypot(width, height) * 0.8 : width * 0.85;
     const tam = Math.min(o.tamanho, diag / Math.max(1, fonte.widthOfTextAtSize(texto, 1)));
     const larg = fonte.widthOfTextAtSize(texto, tam);
     const ang = o.diagonal ? Math.atan2(height, width) : 0;
     // Centro da página, recuando metade do texto ao longo do ângulo
-    const x = width / 2 - (Math.cos(ang) * larg) / 2 + (Math.sin(ang) * tam) / 3;
-    const y = height / 2 - (Math.sin(ang) * larg) / 2 - (Math.cos(ang) * tam) / 3;
+    const x = ox + width / 2 - (Math.cos(ang) * larg) / 2 + (Math.sin(ang) * tam) / 3;
+    const y = oy + height / 2 - (Math.sin(ang) * larg) / 2 - (Math.cos(ang) * tam) / 3;
     pg.drawText(texto, { x, y, size: tam, font: fonte, color: CORES_MARCA[o.cor], opacity: Math.min(1, Math.max(0.05, o.opacidade)), rotate: degrees((ang * 180) / Math.PI) });
   }
   return doc.save();
@@ -112,12 +118,16 @@ export async function marcaDagua(bytes: Uint8Array, o: OpcoesMarca): Promise<Uin
 
 export interface Margens { topo: number; base: number; esquerda: number; direita: number }
 
-/** Corta as bordas (em milímetros) de todas as páginas. */
+/** Corta as bordas (em milímetros) de todas as páginas, a partir do que já aparece (CropBox) e como a página é vista (giro). */
 export async function cortar(bytes: Uint8Array, m: Margens): Promise<Uint8Array> {
   const doc = await abrirPdf(bytes);
   for (const pg of doc.getPages()) {
-    const { x, y, width, height } = pg.getMediaBox();
-    const e = m.esquerda * MM, d = m.direita * MM, t = m.topo * MM, b = m.base * MM;
+    const { x, y, width, height } = pg.getCropBox();
+    // Topo/base/esquerda/direita de quem lê → lados da página no PDF, conforme o giro
+    const v = { topo: m.topo * MM, base: m.base * MM, esquerda: m.esquerda * MM, direita: m.direita * MM };
+    const giro = normalizarGiro(pg.getRotation().angle);
+    const [t, d, b, e] = giro === 90 ? [v.direita, v.base, v.esquerda, v.topo] : giro === 180 ? [v.base, v.esquerda, v.topo, v.direita]
+      : giro === 270 ? [v.esquerda, v.topo, v.direita, v.base] : [v.topo, v.direita, v.base, v.esquerda];
     if (e + d >= width - 36 || t + b >= height - 36) throw new Error('As margens cortam a página inteira. Use valores menores.');
     pg.setMediaBox(x + e, y + b, width - e - d, height - t - b);
     pg.setCropBox(x + e, y + b, width - e - d, height - t - b);

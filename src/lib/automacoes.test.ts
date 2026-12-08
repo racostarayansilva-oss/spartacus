@@ -94,6 +94,17 @@ describe('A6 roteiros', () => {
     expect(t[0]).toMatchObject({ processoId: 'p1', responsavelId: 'u1', origem: 'roteiro' });
     expect(tarefasDoRoteiro(proc(), 'bpc_idoso', t, o)).toHaveLength(0);
   });
+
+  it('um segundo fluxo diferente no mesmo processo cria todos os passos, com ids próprios', () => {
+    const o = { hoje: '2026-12-01', agora: 'agora', usuarioId: 'u1' };
+    const bpc = tarefasDoRoteiro(proc(), 'bpc_idoso', [], o);
+    const outro = tarefasDoRoteiro(proc(), 'outro', bpc, o);
+    expect(outro).toHaveLength(2);
+    expect(outro.map((t) => t.id)).toEqual(['rot-p1-outro-0', 'rot-p1-outro-1']);
+    expect(new Set([...bpc, ...outro].map((t) => t.id)).size).toBe(bpc.length + 2);
+    expect(tarefasDoRoteiro(proc(), 'outro', [...bpc, ...outro], o)).toHaveLength(0);
+    expect(tarefasDoRoteiro(proc(), 'bpc_idoso', [...bpc, ...outro], o)).toHaveLength(0);
+  });
 });
 
 describe('A15 agenda iCalendar', () => {

@@ -63,4 +63,21 @@ describe('Edição de PDF no navegador', () => {
   it('tira do texto o que a fonte não consegue escrever', () => {
     expect(textoDesenhavel('Cópia — “fiel” 😀')).toBe('Cópia — “fiel” ');
   });
+
+  it('corta e numera dentro da área visível (CropBox fora da origem) e respeita o giro', async () => {
+    const d = await PDFDocument.create();
+    const pg = d.addPage([600, 800]);
+    pg.setCropBox(50, 100, 500, 600);
+    const g = d.addPage([600, 800]);
+    g.setRotation({ type: 'degrees', angle: 90 } as any);
+    const bytes = await d.save();
+    const cortado = await PDFDocument.load(await cortar(bytes, { topo: 10, base: 0, esquerda: 0, direita: 0 }));
+    const c0 = cortado.getPage(0).getCropBox();
+    expect(c0.x).toBeCloseTo(50); expect(c0.y).toBeCloseTo(100);
+    expect(c0.height).toBeCloseTo(600 - 10 * 72 / 25.4);
+    // Página girada 90°: o "topo" de quem lê é o lado direito da página no PDF
+    const c1 = cortado.getPage(1).getCropBox();
+    expect(c1.width).toBeCloseTo(600 - 10 * 72 / 25.4); expect(c1.height).toBeCloseTo(800);
+    await expect(numerar(bytes, { posicao: 'base-centro', formato: 'n', inicio: 1, tamanho: 11, pularPrimeira: false })).resolves.toBeInstanceOf(Uint8Array);
+  });
 });
