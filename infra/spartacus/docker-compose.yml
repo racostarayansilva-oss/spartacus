@@ -27,6 +27,8 @@ services:
     environment:
       DOMINIO_PLATAFORMA: ${DOMINIO_PLATAFORMA}
     mem_limit: 768m
+    # Processo 1 que recolhe os processos órfãos (LibreOffice encerrado por tempo esgotado não vira "zumbi")
+    init: true
 
   # WhatsApp (resumo do monitor). Desligado por padrão: a Evolution API v2 exige um banco próprio
   # (DATABASE_PROVIDER + DATABASE_CONNECTION_URI). Para ligar: docker compose --profile whatsapp up -d
@@ -41,6 +43,8 @@ services:
     volumes:
       - evolution_instances:/evolution/instances
     mem_limit: 768m
+    # Processo 1 que recolhe os processos órfãos (LibreOffice encerrado por tempo esgotado não vira "zumbi")
+    init: true
 
 volumes:
   caddy_data:
