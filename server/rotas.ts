@@ -8,7 +8,7 @@ import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
 import { deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
 import { configCrmPublica, crmConfiguradoNoEscritorio, removerConfigCrm, salvarConfigCrm, sessaoCrm } from './integracoes/crm.js';
-import { comunicacoesPorOab, paginaComunicacoes } from './integracoes/djen.js';
+import { comunicacoesPorOab, comunicacoesPorProcesso, paginaComunicacoes } from './integracoes/djen.js';
 import { indiceNorma, senadoNorma, textoArtigo, textoCompleto } from './integracoes/normas.js';
 import { buscarNoCatalogo, detalheNorma, infoCatalogo } from './integracoes/catalogoNormas.js';
 import type { TipoNorma } from '../src/lib/buscaNormas.js';
@@ -118,6 +118,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     const hoje = new Date().toISOString().slice(0, 10);
     return ok(await comunicacoesPorOab(r.query.oab, r.query.uf, r.query.inicio || hoje, r.query.fim || hoje));
   }, 'equipe'],
+  // Publicações de um processo no DJEN pelo número CNJ (botão da ficha do processo)
+  ['GET', /^publicacoes\/processo\/(.+)$/, async (_r, [numero]) => ok(await comunicacoesPorProcesso(decodeURIComponent(numero))), 'equipe'],
   // Página de planos: preços e se dá para contratar pelo site (Asaas)
   ['GET', /^planos\/precos$/, async () => ok({ precos: precos(), contratacao: contratacaoConfigurada() }), 'aberta'],
   // Robô gerador: o navegador preenche o modelo Word e o servidor só converte para PDF

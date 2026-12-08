@@ -1,4 +1,4 @@
-import { aplicarComunicacoes, aplicarDataJud, destinatarios, notificacaoDoAviso, RELEVANTE } from './monitor';
+import { aplicarComunicacoes, aplicarDataJud, aplicarPublicacoesDoProcesso, destinatarios, notificacaoDoAviso, RELEVANTE } from './monitor';
 import type { Cliente, Processo } from '../store';
 
 let n = 0;
@@ -59,5 +59,30 @@ describe('monitor: quem recebe', () => {
     expect(destinatarios(processo({ responsavelId: '' }), ['u-r', 'u-s'])).toEqual(['u-r', 'u-s']);
     const notif = notificacaoDoAviso({ processoId: 'p1', titulo: 'Andamento: Maria', texto: 'x', relevante: true }, 'u-ana', novoId, '2026-11-18T10:00:00Z');
     expect(notif).toMatchObject({ paraId: 'u-ana', deId: 'sistema', tipo: 'aviso', link: '/processos/p1' });
+  });
+});
+
+describe('monitor: publicações de cada processo (DJEN pelo número)', () => {
+  const pub = (data: string, texto: string, num = '10556767420264013900') => ({ disponibilizacao: data, tipo: 'Intimação', tribunal: 'TRF1', texto, processo: num });
+
+  it('primeira busca carrega o histórico sem avisar; depois avisa só o que é novo', () => {
+    const r1 = aplicarPublicacoesDoProcesso(processo(), [pub('2026-10-01', 'Despacho inicial'), pub('2026-11-02', 'Sentença procedente')], 'T1');
+    expect(r1.novos).toHaveLength(0);
+    expect(r1.processo.movimentosOficiais!.map((m) => m.data)).toEqual(['2026-11-02', '2026-10-01']);
+    expect(r1.processo.atualizadoDjen).toBe('T1');
+    const r2 = aplicarPublicacoesDoProcesso(r1.processo, [pub('2026-10-01', 'Despacho inicial'), pub('2026-12-05', 'Intimação para contrarrazões')], 'T2');
+    expect(r2.novos.map((m) => m.data)).toEqual(['2026-12-05']);
+    expect(r2.processo.movimentosOficiais).toHaveLength(3);
+  });
+
+  it('ignora publicação de outro processo e não duplica a que já veio pela OAB', () => {
+    const viaOab = aplicarComunicacoes({ processos: [processo()], clientes, intimacoesIds: new Set() },
+      [{ ...comunicacao('x1', '1055676-74.2026.4.01.3900'), disponibilizacao: '2026-11-20', tipo: 'Intimação', tribunal: 'TRF1' }], novoId).processosAlterados[0];
+    const r = aplicarPublicacoesDoProcesso({ ...viaOab, atualizadoDjen: 'T0' }, [
+      pub('2026-11-20', viaOab.movimentosOficiais![0].complemento!),
+      pub('2026-11-21', 'Outro processo', '00000000020268100001'),
+    ], 'T1');
+    expect(r.novos).toHaveLength(0);
+    expect(r.processo.movimentosOficiais).toHaveLength(1);
   });
 });

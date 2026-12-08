@@ -65,6 +65,22 @@ export async function paginaComunicacoes(oab: string, uf: string, inicio: string
   return { total: Number(dados?.count ?? itens.length), itens: itens.map(converter) };
 }
 
+/** Todas as publicações de um processo (pelo número CNJ), de qualquer data e de qualquer parte. Até 3 páginas. */
+export async function comunicacoesPorProcesso(numero: string): Promise<Comunicacao[]> {
+  const digitos = String(numero || '').replace(/D/g, '');
+  if (digitos.length !== 20) throw new ErroApi(400, 'Número de processo inválido.');
+  const pagina = async (n: number) => {
+    const q = new URLSearchParams({ numeroProcesso: digitos, itensPorPagina: '100', pagina: String(n) });
+    const dados = await buscarJson(`https://comunicaapi.pje.jus.br/api/v1/comunicacao?${q}`, { timeoutMs: 30_000 });
+    const itens: any[] = dados?.items || dados?.itens || [];
+    return { total: Number(dados?.count ?? itens.length), itens: itens.map(converter) };
+  };
+  const primeira = await pagina(1);
+  const todas = [...primeira.itens];
+  for (let n = 2; n <= Math.min(3, Math.ceil(primeira.total / 100)); n++) todas.push(...(await pagina(n)).itens);
+  return todas;
+}
+
 /** Todas as comunicações de um período curto (usado pela Controladoria; até 5 páginas). */
 export async function comunicacoesPorOab(oab: string, uf: string, inicio: string, fim: string): Promise<Comunicacao[]> {
   const primeira = await paginaComunicacoes(oab, uf, inicio, fim, 1);

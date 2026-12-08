@@ -52,7 +52,7 @@ export function aplicarComunicacoes(
     const p = porDigitos.get(somenteDigitos(c.processo));
     if (!p) continue;
     const copia = alterados.get(p.id) || structuredClone(p);
-    const mov: MovimentoOficial = { data: c.disponibilizacao, nome: `${c.tipo || 'Comunicação'} no DJEN — ${c.tribunal}`, complemento: c.texto.slice(0, 400) };
+    const mov = movimentoDaComunicacao(c);
     if (!(copia.movimentosOficiais || []).some((m) => chaveMovimento(m) === chaveMovimento(mov))) {
       copia.movimentosOficiais = [mov, ...(copia.movimentosOficiais || [])].sort(maisRecentes);
     }
@@ -64,6 +64,33 @@ export function aplicarComunicacoes(
   }
   r.processosAlterados = [...alterados.values()];
   return r;
+}
+
+/** Andamento gravado a partir de uma comunicação do DJEN (mesmo formato na busca por OAB e por processo). */
+export const movimentoDaComunicacao = (c: Pick<ComunicacaoDjen, 'disponibilizacao' | 'tipo' | 'tribunal' | 'texto'>): MovimentoOficial =>
+  ({ data: c.disponibilizacao, nome: `${c.tipo || 'Comunicação'} no DJEN — ${c.tribunal}`, complemento: String(c.texto || '').slice(0, 400) });
+
+/**
+ * Publicações do processo buscadas pelo número no DJEN → andamentos novos no histórico.
+ * Na primeira busca (sem atualizadoDjen) é só a carga do histórico: nada conta como "novo" para avisar.
+ */
+export function aplicarPublicacoesDoProcesso(p: Processo, comunicacoes: Pick<ComunicacaoDjen, 'disponibilizacao' | 'tipo' | 'tribunal' | 'texto' | 'processo'>[], agora: string): { processo: Processo; novos: MovimentoOficial[]; mudou: boolean } {
+  const digitos = somenteDigitos(p.numero);
+  const atuais = p.movimentosOficiais || [];
+  const vistos = new Set(atuais.map(chaveMovimento));
+  const novos: MovimentoOficial[] = [];
+  for (const c of comunicacoes) {
+    if (somenteDigitos(c.processo) !== digitos || !c.disponibilizacao) continue;
+    const m = movimentoDaComunicacao(c);
+    const k = chaveMovimento(m);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    novos.push(m);
+  }
+  const copia = structuredClone(p);
+  if (novos.length) copia.movimentosOficiais = [...novos, ...atuais].sort(maisRecentes);
+  copia.atualizadoDjen = agora;
+  return { processo: copia, novos: p.atualizadoDjen ? novos.sort(maisRecentes) : [], mudou: true };
 }
 
 export interface CapaDataJud {

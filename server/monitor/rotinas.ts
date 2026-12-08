@@ -1,13 +1,15 @@
 // Rotinas do monitor automático (só no servidor próprio), escritório por escritório:
 // Camada 1 — DJEN: intimações novas pelas OABs do escritório e cadastro dos processos que faltam.
-// Camada 2 — DataJud: andamentos novos dos processos cadastrados, em lotes de até 50 por tribunal.
+// Camada 2 — Publicações por processo (DJEN pelo número CNJ): andamentos de todos os processos cadastrados,
+//            inclusive os que não têm a OAB do escritório na publicação. Público e gratuito.
+// Camada 3 — DataJud (desligado; termos do CNJ): andamentos novos em lotes de até 50 por tribunal.
 import { randomUUID } from 'node:crypto';
 import type { Cliente, Compromisso, Intimacao, Processo, Tarefa } from '../../src/store.js';
 import { lancarIntimacaoAutomatica } from '../../src/lib/automacoes.js';
 import { aliasDataJud, cnjValido, parseCnj } from '../../src/lib/cnj.js';
 import { somarDias } from '../../src/lib/datas.js';
-import { aplicarComunicacoes, aplicarDataJud, Aviso, destinatarios, notificacaoDoAviso, RELEVANTE } from '../../src/lib/monitor.js';
-import { comunicacoesPorOab, Comunicacao } from '../integracoes/djen.js';
+import { aplicarComunicacoes, aplicarDataJud, aplicarPublicacoesDoProcesso, Aviso, destinatarios, notificacaoDoAviso, RELEVANTE } from '../../src/lib/monitor.js';
+import { comunicacoesPorOab, comunicacoesPorProcesso, Comunicacao } from '../integracoes/djen.js';
 import { processosEmLote } from '../integracoes/datajud.js';
 import { env, esperar } from '../http.js';
 import {
@@ -15,7 +17,7 @@ import {
 } from './banco.js';
 import { enviarWhatsapp } from './whatsapp.js';
 
-export type Rotina = 'djen' | 'datajud';
+export type Rotina = 'djen' | 'publicacoes' | 'datajud';
 export interface Resumo { [chave: string]: number | string | boolean | undefined }
 
 const novoId = () => randomUUID().replace(/-/g, '').slice(0, 14);
@@ -95,6 +97,53 @@ async function lancarAutomaticos(eid: string, config: any, processos: Processo[]
   return { intimacoes: saida, prazos: novosComp.filter((c) => c.origem === 'judicial').length };
 }
 
+/** Quantos processos por escritório a cada noite (20 consultas/min no DJEN: 300 ≈ 17 min). Os mais antigos primeiro. */
+export const LIMITE_PUBLICACOES = 300;
+
+export async function rodarPublicacoes(esc: EscritorioMonitor): Promise<Resumo> {
+  const [processos, clientes] = await Promise.all([lerColecao<Processo>('processos', esc.id), lerColecao<Cliente>('clientes', esc.id)]);
+  const nomes = new Map(clientes.map((c) => [c.id, c.nome]));
+  const fila = processos.filter((p) => cnjValido(p.numero))
+    .sort((a, b) => String(a.atualizadoDjen || '').localeCompare(String(b.atualizadoDjen || '')))
+    .slice(0, LIMITE_PUBLICACOES);
+  const avisos: Aviso[] = [];
+  let consultados = 0, falhas = 0, atualizados = 0, comNovidade = 0;
+  // Grava em lotes, sobre a versão mais recente do processo (alguém pode ter editado durante a rotina)
+  let lote = new Map<string, Comunicacao[]>();
+  const gravarLote = async () => {
+    if (!lote.size) return;
+    const atuais = new Map((await lerColecao<Processo>('processos', esc.id)).map((p) => [p.id, p]));
+    const agora = new Date().toISOString();
+    const saida: Processo[] = [];
+    for (const [id, coms] of lote) {
+      const p = atuais.get(id);
+      if (!p) continue;
+      const r = aplicarPublicacoesDoProcesso(p, coms, agora);
+      saida.push(r.processo);
+      if (!r.novos.length) continue;
+      comNovidade++;
+      const ultimos = r.novos.slice(0, 3).map((m) => `${dataBr(m.data)} ${m.nome}${m.complemento ? `: ${m.complemento.slice(0, 120)}` : ''}`);
+      avisos.push({
+        processoId: id, relevante: r.novos.some((m) => RELEVANTE.test(`${m.nome} ${m.complemento || ''}`)),
+        titulo: `Publicação nova: ${nomes.get(p.clienteId) || p.numero}`,
+        texto: ultimos.join('; ') + (r.novos.length > 3 ? ` e mais ${r.novos.length - 3}` : ''),
+      });
+    }
+    await gravarColecao('processos', esc.id, saida);
+    atualizados += saida.length;
+    lote = new Map();
+  };
+  for (const p of fila) {
+    consultados++;
+    try { lote.set(p.id, await comunicacoesPorProcesso(p.numero)); } catch { falhas++; }
+    if (lote.size >= 25) await gravarLote();
+    await esperar(3200); // o DJEN aceita 20 consultas por minuto
+  }
+  await gravarLote();
+  const aviso = await avisar(esc, avisos, new Map(processos.map((p) => [p.id, p])), `${avisos.length} processo(s) com publicação nova`);
+  return { consultados, falhas, atualizados, comPublicacaoNova: comNovidade, restantes: Math.max(0, processos.filter((p) => cnjValido(p.numero)).length - fila.length), ...aviso };
+}
+
 export async function rodarDataJud(esc: EscritorioMonitor): Promise<Resumo> {
   const [processos, clientes] = await Promise.all([lerColecao<Processo>('processos', esc.id), lerColecao<Cliente>('clientes', esc.id)]);
   const nomes = new Map(clientes.map((c) => [c.id, c.nome]));
@@ -147,7 +196,7 @@ async function executarNoEscritorio(rotina: Rotina, esc: EscritorioMonitor, orig
   const inicio = new Date().toISOString();
   try {
     await gravarEstado(esc.id, rotina, { situacao: 'rodando', inicio, origem });
-    const resumo = rotina === 'djen' ? await rodarDjen(esc) : await rodarDataJud(esc);
+    const resumo = rotina === 'djen' ? await rodarDjen(esc) : rotina === 'publicacoes' ? await rodarPublicacoes(esc) : await rodarDataJud(esc);
     await gravarEstado(esc.id, rotina, { situacao: 'ok', inicio, fim: new Date().toISOString(), origem, resumo });
     console.log(`[monitor] ${rotina} ${esc.slug} ok`, JSON.stringify(resumo));
   } catch (e: any) {

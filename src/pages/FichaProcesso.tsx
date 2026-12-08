@@ -12,7 +12,7 @@ import { triagemGrupoFamiliar, MembroFamilia, Sexo } from '../lib/triagem';
 import { formatar, hoje, idade } from '../lib/datas';
 import { moeda } from '../lib/honorarios';
 import { parseCnj } from '../lib/cnj';
-import { aplicarDataJud } from '../lib/monitor';
+import { aplicarPublicacoesDoProcesso } from '../lib/monitor';
 import { api } from '../api';
 import { Campo, cortar, Stat, Vazio } from '../components/ui';
 import { ultimaMovimentacao } from './Processos';
@@ -331,15 +331,21 @@ function Movimentacoes({ p }: { p: Processo }) {
   const [erro, setErro] = useState('');
   const ehCnj = !!parseCnj(p.numero);
 
+  const [resultado, setResultado] = useState('');
   const atualizar = async () => {
     setCarregando(true);
     setErro('');
+    setResultado('');
     try {
-      const r = await api<any>(`processo/${encodeURIComponent(p.numero)}`);
+      const r = await api<any[]>(`publicacoes/processo/${encodeURIComponent(p.numero)}`);
+      let novos = 0;
       alterar((db) => {
         const x = db.processos.find((y) => y.id === p.id)!;
-        Object.assign(x, aplicarDataJud(x, r, new Date().toISOString()).processo);
+        const antes = (x.movimentosOficiais || []).length;
+        Object.assign(x, aplicarPublicacoesDoProcesso(x, r, new Date().toISOString()).processo);
+        novos = (x.movimentosOficiais || []).length - antes;
       });
+      setResultado(r.length ? `${r.length} publicação(ões) no DJEN; ${novos} nova(s) no histórico.` : 'Nenhuma publicação deste processo no DJEN.');
     } catch (e: any) {
       setErro(e.message);
     } finally {
@@ -353,15 +359,17 @@ function Movimentacoes({ p }: { p: Processo }) {
         <div>
           <h3 style={{ marginBottom: 2 }}>Movimentações</h3>
           <div className="mudo">
-            Comunicações do DJEN e movimentos do DataJud.
-            {p.atualizadoDataJud && ` DataJud atualizado em ${formatar(p.atualizadoDataJud.slice(0, 10))} às ${p.atualizadoDataJud.slice(11, 16)}.`}
+            Publicações do processo no DJEN (o monitor confere todos os processos toda noite, às 19h).
+            {p.atualizadoDjen && ` Conferido em ${new Date(p.atualizadoDjen).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.`}
+            {p.atualizadoDataJud && ` DataJud em ${formatar(p.atualizadoDataJud.slice(0, 10))}.`}
           </div>
         </div>
-        <button className="btn primario" onClick={atualizar} disabled={!ehCnj || carregando}>{carregando ? 'Consultando…' : 'Atualizar pelo DataJud'}</button>
+        <button className="btn primario" onClick={atualizar} disabled={!ehCnj || carregando}>{carregando ? 'Consultando…' : 'Buscar publicações agora'}</button>
       </div>
-      {!ehCnj && <p className="mudo">Requerimento administrativo (NB): o DataJud só cobre processos judiciais com número CNJ.</p>}
+      {!ehCnj && <p className="mudo">Requerimento administrativo (NB): o DJEN só publica processos judiciais com número CNJ. Acompanhe pelo Meu INSS.</p>}
       {erro && <div className="erro mt">{erro}</div>}
-      {!p.movimentosOficiais?.length ? <Vazio>Sem movimentações carregadas. O DataJud pode levar alguns dias para indexar processos novos.</Vazio> : (
+      {resultado && <div className="aviso mt" aria-live="polite">{resultado}</div>}
+      {!p.movimentosOficiais?.length ? <Vazio>Sem movimentações ainda. Clique em “Buscar publicações agora” ou aguarde a conferência da noite.</Vazio> : (
         <div className="mt">
           {p.movimentosOficiais.map((m, i) => <ItemMovimentacao key={i} data={m.data} titulo={m.nome} texto={m.complemento} />)}
         </div>

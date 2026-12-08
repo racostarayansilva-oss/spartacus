@@ -1,5 +1,5 @@
 // Peças das tarefas: avatares, cartão do quadro, janela de detalhes (com comentários e histórico) e busca de processo.
-import { MouseEvent, useMemo, useState } from 'react';
+import { CSSProperties, MouseEvent, useMemo, useState } from 'react';
 import { alterar, Banco, Etiqueta, nomeCliente, nomeUsuario, novoId, Tarefa, useBanco } from '../store';
 import { hoje } from '../lib/datas';
 import { anotar, atrasada, dataCurta, envolvidos, infoTipo, mudarSituacao, PONTOS, quandoLocal, ROTULO_PONTOS, ROTULO_SITUACAO, rotuloPrazo, tipoDaTarefa, TIPOS_TAREFA } from '../lib/tarefas';
@@ -61,41 +61,37 @@ export function CartaoTarefa({ b, t, aoAbrir, aoArrastar }: { b: Banco; t: Taref
   };
 
   return (
-    <div className="cartao-tarefa" draggable={!!aoArrastar} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; aoArrastar?.(); }} onClick={() => aoAbrir('detalhes')}
-      role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && aoAbrir('detalhes')}>
-      {etiquetas.length > 0 && (
-        <div className="barras">{etiquetas.map((e) => <span key={e.id} style={{ background: e.cor }} title={e.nome} />)}</div>
-      )}
-      <div className="ct-titulo">
-        <span className="ct-tipo" style={{ color: tipo.cor }} title={tipo.rotulo}><Icone nome={tipo.icone} tamanho={17} /></span>
-        <span style={{ minWidth: 0 }}>{t.titulo}</span>
+    <div className={`cartao-atividade${concluida ? ' feita' : ''}${vencida ? ' vencida' : ''}`} style={{ '--tipo': tipo.cor } as CSSProperties}
+      draggable={!!aoArrastar} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; aoArrastar?.(); }} onClick={() => aoAbrir('detalhes')}
+      role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && aoAbrir('detalhes')} aria-label={`${tipo.rotulo}: ${t.titulo}`}>
+      <div className="ca-topo">
+        <span className="ca-tipo"><span className="tipo-marca"><Icone nome={tipo.icone} tamanho={13} /></span>{tipo.rotulo}</span>
+        {etiquetas.length > 0 && <span className="ca-etiquetas">{etiquetas.map((e) => <span key={e.id} className="etiqueta-quadrado" style={{ background: e.cor }} title={e.nome} />)}</span>}
         <span className="pontos" title={`${t.pontos} pontos (${ROTULO_PONTOS[t.pontos]})`}>{t.pontos}</span>
       </div>
-      <div className="ct-sub">
-        {proc ? <>{cortar(nomeCliente(b, proc.clienteId), 60)}<br /><span className="mono">{proc.numero}</span></> : t.descricao ? cortar(t.descricao, 90) : 'Sem processo'}
+      <div className="ca-titulo">{t.titulo}</div>
+      <div className="ca-sub">
+        {proc ? <>{cortar(nomeCliente(b, proc.clienteId), 60)} <span className="mono">{proc.numero}</span></> : t.descricao ? cortar(t.descricao, 90) : 'Sem processo'}
       </div>
-      {t.local && <div className="ct-local" title="Local">📍 {cortar(t.local, 60)}</div>}
-      <div className={`ct-data${vencida ? ' vencida' : ''}`}>
-        <Icone nome="relogio" tamanho={15} />
-        {t.prazo ? rotuloPrazo(t.prazo, t.hora, h) : 'Sem prazo'}
-        {t.coluna === 'revisao' && <span className="etiqueta ambar" style={{ marginLeft: 6 }}>em revisão</span>}
-        {concluida && t.concluidaEm && <span className="etiqueta verde" style={{ marginLeft: 6 }}>concluída</span>}
-      </div>
+      {t.local && <div className="ca-local"><Icone nome="alvo" tamanho={13} />{cortar(t.local, 60)}</div>}
       {ultimo && (
-        <div className="ct-comentario" title={ultimo.texto}>
-          <strong>{nomeUsuario(b, ultimo.usuarioId).replace(/^(dr|dra).?s+/i, '').split(' ')[0]}:</strong> {cortar(ultimo.texto, 70)}
+        <div className="ca-comentario" title={ultimo.texto}>
+          <strong>{nomeUsuario(b, ultimo.usuarioId).replace(/^(dr|dra)\.?\s+/i, '').split(' ')[0]}:</strong> {cortar(ultimo.texto, 70)}
         </div>
       )}
-      <div className="ct-rodape">
-        <Avatares b={b} ids={envolvidos(t)} />
-        <span className="ct-acoes">
-          <button onClick={concluir} title={concluida ? 'Reabrir' : 'Concluir'} aria-label={concluida ? 'Reabrir tarefa' : 'Concluir tarefa'} className={concluida ? 'feito' : ''}><Icone nome="concluir" tamanho={17} /></button>
-          <button onClick={acao('detalhes')} title="Detalhes" aria-label="Detalhes"><Icone nome="detalhe" tamanho={17} /></button>
-          <button onClick={acao('historico')} title="Histórico" aria-label="Histórico"><Icone nome="historico" tamanho={17} /></button>
-          <button onClick={acao('comentarios')} title="Comentários" aria-label="Comentários">
-            <Icone nome="comentario" tamanho={17} />{(t.comentarios || []).length > 0 && <small className="num">{t.comentarios!.length}</small>}
-          </button>
+      <div className="ca-rodape">
+        <span className={`ca-data${vencida ? ' vencida' : ''}`}>
+          <Icone nome="relogio" tamanho={14} />{t.prazo ? rotuloPrazo(t.prazo, t.hora, h) : 'Sem prazo'}
         </span>
+        {t.coluna === 'revisao' && <span className="situacao revisao">em revisão</span>}
+        <Avatares b={b} ids={envolvidos(t)} max={2} />
+      </div>
+      <div className="ca-acoes">
+        <button onClick={concluir} title={concluida ? 'Reabrir' : 'Concluir'} aria-label={concluida ? 'Reabrir' : 'Concluir'} className={concluida ? 'feito' : ''}><Icone nome="concluir" tamanho={16} /></button>
+        <button onClick={acao('historico')} title="Histórico" aria-label="Histórico"><Icone nome="historico" tamanho={16} /></button>
+        <button onClick={acao('comentarios')} title="Comentários" aria-label="Comentários">
+          <Icone nome="comentario" tamanho={16} />{(t.comentarios || []).length > 0 && <small className="num">{t.comentarios!.length}</small>}
+        </button>
       </div>
     </div>
   );
@@ -236,8 +232,8 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
           <div className="tipos-tarefa" role="radiogroup" aria-label="Tipo">
             {TIPOS_TAREFA.filter((x) => x.id !== 'fluxo' || tipoAtual === 'fluxo').map((x) => (
               <button key={x.id} type="button" role="radio" aria-checked={tipoAtual === x.id} className={tipoAtual === x.id ? 'ligado' : ''}
-                style={tipoAtual === x.id ? { borderColor: x.cor } : undefined} onClick={() => setF({ ...f, tipo: x.id })} title={x.dica}>
-                <span style={{ color: x.cor, display: 'inline-flex' }}><Icone nome={x.icone} tamanho={16} /></span>{x.rotulo}
+                style={{ '--tipo': x.cor } as CSSProperties} onClick={() => setF({ ...f, tipo: x.id })} title={x.dica}>
+                <span className="tipo-marca"><Icone nome={x.icone} tamanho={16} /></span>{x.rotulo}
               </button>
             ))}
           </div>

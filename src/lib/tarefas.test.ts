@@ -1,6 +1,6 @@
 import type { Tarefa } from '../store';
 import {
-  colunaDoQuadro, contarFiltros, dataCurta, desempenho, envolvidos, filtrarTarefas, moverNoQuadro, ordenarParaQuadro, resumoTarefas, rotuloPrazo, semanasDoMes, tarefaDaIntimacao, tipoDaTarefa,
+  colunaDoQuadro, contarFiltros, dataCurta, desempenho, envolvidos, filtrarTarefas, moverNoQuadro, ordenarParaQuadro, resumoTarefas, rotuloPrazo, grupoDoPrazo, semanasDoMes, tarefaDaIntimacao, tipoDaTarefa,
 } from './tarefas';
 
 const H = '2026-11-09';
@@ -163,5 +163,18 @@ describe('tipos de atividade, filtros rápidos e calendário', () => {
   it('prazo da intimação nasce como tipo prazo', () => {
     const x = tarefaDaIntimacao({ id: 'i9', processoNumero: '1', tribunal: 'TRF1', texto: 'x' }, { id: 't9', dias: 5, fatal: H, responsavelId: 'u1', processoId: null, usuarioId: 'u1', agora: AGORA });
     expect(x.tipo).toBe('prazo');
+  });
+});
+
+describe('lista agrupada por prazo', () => {
+  it('separa atrasadas, hoje, amanhã, semana, adiante, sem prazo e concluídas', () => {
+    const g = (x: Partial<Tarefa>) => grupoDoPrazo(t(x), H);
+    expect(g({ prazo: '2026-11-08' })).toBe('atrasadas');
+    expect(g({ prazo: H })).toBe('hoje');
+    expect(g({ prazo: '2026-11-10' })).toBe('amanha');
+    expect(g({ prazo: '2026-11-16' })).toBe('semana');
+    expect(g({ prazo: '2026-11-17' })).toBe('depois');
+    expect(g({ prazo: null })).toBe('semprazo');
+    expect(g({ prazo: '2026-11-08', coluna: 'concluido' })).toBe('concluidas');
   });
 });

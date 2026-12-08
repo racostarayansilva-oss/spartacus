@@ -25,7 +25,7 @@ export async function atenderMonitor(metodo: string, caminho: string, autorizaca
       exigirRecurso(sessao, 'monitor');
       if (!monitorLigado()) throw new ErroApi(503, 'Monitor desligado: precisa de SUPABASE_SECRET_KEY e MONITOR_ATIVO=1 no servidor.');
       const rotina = corpo?.rotina as Rotina;
-      if (rotina !== 'djen' && rotina !== 'datajud') throw new ErroApi(400, 'Rotina inválida.');
+      if (rotina !== 'djen' && rotina !== 'publicacoes' && rotina !== 'datajud') throw new ErroApi(400, 'Rotina inválida.');
       if (rotina === 'datajud' && !dataJudLigado()) throw new ErroApi(503, 'DataJud desligado: os termos do CNJ não permitem uso comercial.');
       if (!sessao?.escritorioId) throw new ErroApi(400, 'Login sem escritório.');
       if (estaRodando(rotina, sessao.escritorioId)) return ok({ iniciado: false, mensagem: 'Já está rodando.' });

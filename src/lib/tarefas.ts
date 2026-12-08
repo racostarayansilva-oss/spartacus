@@ -111,11 +111,11 @@ export function moverNoQuadro(t: Tarefa, destino: ColunaQuadro, hoje: DataISO, u
 // ---------- Tipos de atividade ----------
 
 export const TIPOS_TAREFA: { id: TipoTarefa; rotulo: string; plural: string; icone: string; cor: string; dica: string }[] = [
-  { id: 'atividade', rotulo: 'Atividade', plural: 'Atividades', icone: 'detalhe', cor: 'var(--info)', dica: 'Trabalho interno: petição, ligação, conferência de documentos' },
-  { id: 'prazo', rotulo: 'Prazo', plural: 'Prazos', icone: 'alvo', cor: 'var(--vermelho)', dica: 'Prazo processual ou do INSS a cumprir' },
-  { id: 'audiencia', rotulo: 'Audiência', plural: 'Audiências', icone: 'martelo', cor: 'var(--primario)', dica: 'Audiência com data, hora e local' },
-  { id: 'pericia', rotulo: 'Perícia', plural: 'Perícias', icone: 'estetoscopio', cor: '#8b5cf6', dica: 'Perícia médica ou avaliação social' },
-  { id: 'fluxo', rotulo: 'Fluxo', plural: 'Fluxos', icone: 'fluxo', cor: 'var(--verde)', dica: 'Passo de um roteiro aplicado ao processo' },
+  { id: 'atividade', rotulo: 'Atividade', plural: 'Atividades', icone: 'detalhe', cor: 'var(--tipo-atividade)', dica: 'Trabalho interno: petição, ligação, conferência de documentos' },
+  { id: 'prazo', rotulo: 'Prazo', plural: 'Prazos', icone: 'alvo', cor: 'var(--tipo-prazo)', dica: 'Prazo processual ou do INSS a cumprir' },
+  { id: 'audiencia', rotulo: 'Audiência', plural: 'Audiências', icone: 'martelo', cor: 'var(--tipo-audiencia)', dica: 'Audiência com data, hora e local' },
+  { id: 'pericia', rotulo: 'Perícia', plural: 'Perícias', icone: 'estetoscopio', cor: 'var(--tipo-pericia)', dica: 'Perícia médica ou avaliação social' },
+  { id: 'fluxo', rotulo: 'Fluxo', plural: 'Fluxos', icone: 'fluxo', cor: 'var(--tipo-fluxo)', dica: 'Passo de um roteiro aplicado ao processo' },
 ];
 export const infoTipo = (t: TipoTarefa) => TIPOS_TAREFA.find((x) => x.id === t)!;
 
@@ -178,6 +178,27 @@ export function contarFiltros(lista: Tarefa[], hoje: DataISO) {
     tipo: Object.fromEntries(TIPOS_TAREFA.map((x) => [x.id, pend.filter((t) => tipoDaTarefa(t) === x.id).length])) as Record<TipoTarefa, number>,
   };
 }
+
+// ---------- Lista por prazo ----------
+
+export type GrupoPrazo = 'atrasadas' | 'hoje' | 'amanha' | 'semana' | 'depois' | 'semprazo' | 'concluidas';
+export const GRUPOS_PRAZO: { id: GrupoPrazo; titulo: string }[] = [
+  { id: 'atrasadas', titulo: 'Atrasadas' }, { id: 'hoje', titulo: 'Hoje' }, { id: 'amanha', titulo: 'Amanhã' },
+  { id: 'semana', titulo: 'Esta semana' }, { id: 'depois', titulo: 'Mais adiante' }, { id: 'semprazo', titulo: 'Sem prazo' },
+  { id: 'concluidas', titulo: 'Concluídas' },
+];
+
+/** Em que bloco da lista a atividade entra, pelo prazo. */
+export function grupoDoPrazo(t: Pick<Tarefa, 'coluna' | 'prazo'>, hoje: DataISO): GrupoPrazo {
+  if (t.coluna === 'concluido') return 'concluidas';
+  if (!t.prazo) return 'semprazo';
+  if (t.prazo < hoje) return 'atrasadas';
+  if (t.prazo === hoje) return 'hoje';
+  if (t.prazo === somarDias(hoje, 1)) return 'amanha';
+  return t.prazo <= somarDias(hoje, PROXIMOS_DIAS) ? 'semana' : 'depois';
+}
+
+export const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 // ---------- Calendário ----------
 

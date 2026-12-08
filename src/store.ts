@@ -73,6 +73,8 @@ export interface Processo {
   etapas: EtapaRegistrada[]; grupoFamiliar: MembroFamilia[];
   movimentosOficiais?: { data: string; nome: string; complemento?: string }[];
   atualizadoDataJud?: string;
+  /** Última busca das publicações do processo no DJEN pelo número (rotina diária "Andamentos pelo DJEN") */
+  atualizadoDjen?: string;
   /** Ids das etiquetas (Config.etiquetas) */
   etiquetas?: string[];
   /** Etapas que a leitura das movimentações sugeriu e a equipe descartou (não sugere de novo) */

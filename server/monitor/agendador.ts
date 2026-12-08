@@ -7,6 +7,7 @@ import { executar, hojeBrasil, Rotina } from './rotinas.js';
 
 const AGENDA: Record<Rotina, number[]> = {
   djen: [7, 13],
+  publicacoes: [19],
   datajud: [6, 12, 18],
 };
 
@@ -36,8 +37,8 @@ export function iniciarMonitor() {
     console.log('[monitor] desligado (falta SUPABASE_SECRET_KEY ou MONITOR_ATIVO=0)');
     return;
   }
-  console.log('[monitor] ligado: DJEN às 7h e 13h; DataJud às 6h, 12h e 18h (horário de Brasília)');
+  console.log(`[monitor] ligado: ${agendaTexto()} (horário de Brasília)`);
   setInterval(verificar, 60_000).unref();
 }
 
-export const agendaTexto = () => (dataJudLigado() ? 'DJEN às 7h e 13h; DataJud às 6h, 12h e 18h' : 'DJEN às 7h e 13h');
+export const agendaTexto = () => `intimações pela OAB às 7h e 13h; andamentos de cada processo às 19h${dataJudLigado() ? '; DataJud às 6h, 12h e 18h' : ''}`;

@@ -1,13 +1,13 @@
-// Situação do monitor automático (DJEN + DataJud) que roda no servidor próprio.
+// Situação do monitor automático (DJEN pela OAB, DJEN por processo e, se ligado, DataJud) que roda no servidor próprio.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useBanco, usuarioAtual } from '../store';
 
-type Rotina = 'djen' | 'datajud';
+type Rotina = 'djen' | 'publicacoes' | 'datajud';
 interface Execucao { situacao: 'rodando' | 'ok' | 'erro'; inicio: string; fim?: string; origem: string; erro?: string; resumo?: Record<string, any> }
 interface Estado { ligado: boolean; datajud?: boolean; foraDoPlano?: string; agenda: string; whatsapp: boolean; estado: Partial<Record<Rotina, Execucao>> }
 
-const NOME: Record<Rotina, string> = { djen: 'Intimações (DJEN)', datajud: 'Andamentos (DataJud)' };
+const NOME: Record<Rotina, string> = { djen: 'Intimações pela OAB (DJEN)', publicacoes: 'Andamentos de cada processo (DJEN)', datajud: 'Andamentos (DataJud)' };
 const quando = (iso?: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
 function resumo(r: Rotina, e: Execucao): string {
@@ -17,7 +17,9 @@ function resumo(r: Rotina, e: Execucao): string {
   if (s.aviso) return String(s.aviso);
   const partes = r === 'djen'
     ? [`${s.intimacoesNovas ?? 0} intimação(ões) nova(s)`, s.processosNovos ? `${s.processosNovos} processo(s) cadastrado(s)` : '']
-    : [`${s.comAndamentoNovo ?? 0} com andamento novo`, `${s.encontrados ?? 0} de ${s.consultados ?? 0} encontrados no DataJud`, s.falhas ? `${s.falhas} sem resposta do CNJ` : ''];
+    : r === 'publicacoes'
+      ? [`${s.comPublicacaoNova ?? 0} com publicação nova`, `${s.atualizados ?? 0} de ${s.consultados ?? 0} processo(s) conferido(s)`, s.restantes ? `${s.restantes} ficam para a próxima noite` : '', s.falhas ? `${s.falhas} sem resposta do DJEN` : '']
+      : [`${s.comAndamentoNovo ?? 0} com andamento novo`, `${s.encontrados ?? 0} de ${s.consultados ?? 0} encontrados no DataJud`, s.falhas ? `${s.falhas} sem resposta do CNJ` : ''];
   const zap = s.whatsapp ? ' · resumo enviado no WhatsApp' : s.erroWhatsapp ? ' · WhatsApp falhou' : '';
   return `${quando(e.fim)} · ${partes.filter(Boolean).join(' · ')}${zap}`;
 }
@@ -62,7 +64,7 @@ export function MonitorAutomatico() {
       </div>
       {estado.ligado && (
         <div className="grade" style={{ gap: 8, marginTop: 8 }}>
-          {(estado.datajud ? ['djen', 'datajud'] as Rotina[] : ['djen'] as Rotina[]).map((r) => {
+          {(estado.datajud ? ['djen', 'publicacoes', 'datajud'] as Rotina[] : ['djen', 'publicacoes'] as Rotina[]).map((r) => {
             const e = estado.estado[r];
             return (
               <div key={r} className="flex" style={{ justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
