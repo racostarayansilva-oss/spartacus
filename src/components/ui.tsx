@@ -44,7 +44,9 @@ export function Modal({ titulo, aoFechar, children, largo = false }: { titulo: s
   );
 }
 
-export function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+/** grupo: use quando o conteúdo tem botões ou listas clicáveis (um <label> repassaria o clique ao primeiro botão). */
+export function Campo({ rotulo, children, grupo = false }: { rotulo: string; children: ReactNode; grupo?: boolean }) {
+  if (grupo) return <div className="campo" role="group" aria-label={rotulo}><span>{rotulo}</span>{children}</div>;
   return (
     <label className="campo">
       {rotulo}

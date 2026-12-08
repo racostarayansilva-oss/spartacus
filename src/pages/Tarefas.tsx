@@ -313,7 +313,7 @@ function ModalFluxo({ b, aoFechar }: { b: Banco; aoFechar: () => void }) {
   return (
     <Modal titulo="Aplicar fluxo a um processo" aoFechar={aoFechar}>
       <p className="mudo" style={{ marginTop: 0 }}>O fluxo cria, de uma vez, as atividades de cada passo do caso, com prazo contado a partir de hoje e para o responsável do processo.</p>
-      <Campo rotulo="Processo"><BuscaProcesso b={b} valor={processoId} aoMudar={setProcessoId} /></Campo>
+      <Campo rotulo="Processo" grupo><BuscaProcesso b={b} valor={processoId} aoMudar={setProcessoId} /></Campo>
       <Campo rotulo="Fluxo">
         <select value={roteiro} onChange={(e) => setEscolhido(e.target.value as Beneficio)}>
           {(Object.keys(ROTEIROS) as Beneficio[]).map((k) => <option key={k} value={k}>{ROTEIROS[k].nome}{cliente?.beneficio === k ? ' (benefício do cliente)' : ''}</option>)}

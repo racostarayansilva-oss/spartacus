@@ -277,7 +277,7 @@ export function ModalTarefa({ tarefa, abaInicial = 'detalhes', aoFechar }: { tar
               })}
             </div>
           </div>
-          <Campo rotulo="Processo (opcional)"><BuscaProcesso b={b} valor={f.processoId} aoMudar={(id) => setF({ ...f, processoId: id })} /></Campo>
+          <Campo rotulo="Processo (opcional)" grupo><BuscaProcesso b={b} valor={f.processoId} aoMudar={(id) => setF({ ...f, processoId: id })} /></Campo>
           {etiquetas.length > 0 && (
             <div>
               <div className="mudo" style={{ fontSize: '0.88rem', marginBottom: 6 }}>Etiquetas</div>
