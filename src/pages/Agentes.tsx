@@ -1,4 +1,4 @@
-// Agentes de IA por área (Néftis, Atena, Anúbis, Maat e Thoth). A conversa fica só nesta tela;
+// Agentes de IA por área (Seshat, Atena, Thoth, Métis e Hermes). A conversa fica só nesta tela;
 // o servidor guarda as instruções de cada agente e não grava nada do que é perguntado.
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -14,7 +14,7 @@ import { Icone } from '../components/icones';
 export default function Agentes() {
   const b = useBanco();
   const [params, setParams] = useSearchParams();
-  const id = (agentePorId(params.get('agente') || '')?.id || 'neftis') as IdAgente;
+  const id = (agentePorId(params.get('agente') || '')?.id || 'seshat') as IdAgente;
   const agente = agentePorId(id)!;
   const [conversas, setConversas] = useState<Record<string, MensagemAgente[]>>({});
   const [texto, setTexto] = useState('');
@@ -25,10 +25,10 @@ export default function Agentes() {
   const msgs = conversas[id] || [];
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, carregando]);
 
-  // Contexto: Thoth recebe o panorama; os demais, o processo escolhido (sem nome nem CPF do cliente)
+  // Contexto: Hermes recebe o panorama; os demais, o processo escolhido (sem nome nem CPF do cliente)
   const contexto = useMemo(() => {
     const h = hoje();
-    if (id === 'thoth') {
+    if (id === 'hermes') {
       const r = relatorioGestao(b, `${h.slice(0, 7)}-01`, h, h);
       return {
         hoje: h,
@@ -88,7 +88,7 @@ export default function Agentes() {
               <h3 style={{ margin: 0 }}>{agente.nome} <span className="mudo">· {agente.area}</span></h3>
               <p className="mudo" style={{ margin: '4px 0 0' }}>{agente.resumo} <i>{agente.origem}.</i></p>
             </div>
-            {id !== 'thoth' ? (
+            {id !== 'hermes' ? (
               <label className="campo" style={{ minWidth: 260 }}>Processo em análise (opcional)
                 <select value={processoId} onChange={(e) => setProcessoId(e.target.value)}>
                   <option value="">Nenhum</option>

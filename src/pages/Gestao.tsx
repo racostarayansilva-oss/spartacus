@@ -154,7 +154,7 @@ function Panorama() {
     <>
       <div className="flex entre" style={{ margin: '4px 0 16px' }}>
         <p className="mudo" style={{ margin: 0 }}>Pendências de cada pessoa agora. As respostas e mudanças nas demandas que você criou chegam no seu sino.</p>
-        <button className="btn primario" onClick={() => nav('/agentes?agente=thoth')}><Icone nome="olho" tamanho={14} /> Pedir análise ao Thoth</button>
+        <button className="btn primario" onClick={() => nav('/agentes?agente=hermes')}><Icone nome="olho" tamanho={14} /> Pedir análise a Hermes</button>
       </div>
       <section className="cartao">
         <h3 style={{ marginTop: 0 }}>Equipe</h3>
