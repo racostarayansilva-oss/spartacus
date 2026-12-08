@@ -48,3 +48,20 @@ describe('notificações das tarefas', () => {
     expect(r.map((x) => x.paraId)).toEqual(['ap']);
   });
 });
+
+describe('respostas e andamento da demanda (quem criou é avisado)', () => {
+  it('comentário de outra pessoa avisa quem criou; o próprio criador não', () => {
+    const a = t({ criadaPor: 'a', responsavelId: 'b' });
+    const d = { ...a, comentarios: [{ id: 'c1', em: 'x', usuarioId: 'b', texto: 'Já protocolei' }] };
+    const ns = derivarNotificacoes([a], [d], U, 'b', 'agora', id);
+    expect(ns.map((x) => [x.paraId, x.tipo])).toEqual([['a', 'resposta']]);
+    const d2 = { ...a, comentarios: [{ id: 'c2', em: 'x', usuarioId: 'a', texto: 'Obrigada' }] };
+    expect(derivarNotificacoes([a], [d2], U, 'a', 'agora', id)).toEqual([]);
+  });
+  it('mudança de situação avisa quem criou', () => {
+    const a = t({ criadaPor: 'a', responsavelId: 'b' });
+    const ns = derivarNotificacoes([a], [{ ...a, coluna: 'concluido' }], U, 'b', 'agora', id);
+    expect(ns).toHaveLength(1);
+    expect(ns[0]).toMatchObject({ paraId: 'a', tipo: 'atualizacao', trecho: 'Situação: concluída' });
+  });
+});

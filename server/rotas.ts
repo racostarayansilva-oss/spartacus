@@ -6,7 +6,9 @@ import type { Recurso } from '../src/lib/planos.js';
 import { criacaoDeContaConfigurada, criarConta } from './contas.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
-import { deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
+import { conversar, deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
+import { agentePorId } from '../src/lib/agentes.js';
+import { relatorioGestaoPorChave } from './automacoes/rotinas.js';
 import { configCrmPublica, crmConfiguradoNoEscritorio, removerConfigCrm, salvarConfigCrm, sessaoCrm } from './integracoes/crm.js';
 import { comunicacoesPorOab, comunicacoesPorProcesso, paginaComunicacoes } from './integracoes/djen.js';
 import { indiceNorma, senadoNorma, textoArtigo, textoCompleto } from './integracoes/normas.js';
@@ -107,6 +109,23 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     if (!deepseekConfigurado()) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY na Vercel.');
     return ok(await resumirFala(r.corpo?.texto));
   }, 'equipe', 'ditado'],
+  // Agentes de IA por área: a tela manda o id do agente, a conversa e (opcional) o contexto (processo ou panorama)
+  ['POST', /^ia\/agente$/, async (r) => {
+    const agente = agentePorId(String(r.corpo?.agente || ''));
+    if (!agente) throw new ErroApi(400, 'Agente desconhecido.');
+    if (!deepseekConfigurado()) throw new ErroApi(503, 'Agentes desligados: cadastre DEEPSEEK_API_KEY no servidor.');
+    const mensagens = (Array.isArray(r.corpo?.mensagens) ? r.corpo.mensagens : [])
+      .filter((m: any) => m && (m.papel === 'usuario' || m.papel === 'agente') && typeof m.texto === 'string' && m.texto.trim());
+    if (!mensagens.length || mensagens[mensagens.length - 1].papel !== 'usuario') throw new ErroApi(400, 'Escreva a pergunta.');
+    const contexto = r.corpo?.contexto ? JSON.stringify(r.corpo.contexto).slice(0, 30_000) : '';
+    const instrucoes = contexto ? `${agente.instrucoes}\n\nDados do escritório para esta conversa (JSON):\n${contexto}` : agente.instrucoes;
+    return ok(await conversar(instrucoes, mensagens));
+  }, 'equipe', 'agentes'],
+  // Relatório de gestão para outros sistemas: chave do escritório no cabeçalho Authorization (Bearer) ou em ?chave=
+  ['GET', /^gestao\/relatorio$/, async (r) => {
+    const chave = (r.autorizacao || '').replace(/^Bearer\s+/i, '') || r.query.chave || '';
+    return ok(await relatorioGestaoPorChave(r.query.escritorio, chave, r.query.inicio, r.query.fim));
+  }, 'aberta'],
   ['POST', /^crm\/sessao$/, async (_r, _p, sessao) => ok(await sessaoCrm(sessao)), 'equipe', 'crm'],
   // Instância do CRM do escritório (o token nunca volta para a tela)
   ['GET', /^crm\/config$/, async (_r, _p, sessao) => ok({ config: await configCrmPublica(sessao) }), 'administrador', 'crm'],

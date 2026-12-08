@@ -182,7 +182,7 @@ function PainelNotificacoes({ aoFechar }: { aoFechar: () => void }) {
                       ? <span><b>{n.tarefaTitulo}</b></span>
                       : <span><b>{nomeUsuario(b, n.deId)}</b> {TEXTO_TIPO[n.tipo]} <b>{n.tarefaTitulo}</b></span>}
                     {n.trecho && <span className="notif-trecho"><TextoComMencao texto={n.trecho} b={b} /></span>}
-                    <span className="notif-quando">{n.tipo === 'aviso' ? 'Aviso' : n.tipo === 'mencao' ? (n.comentarioId ? 'Comentário' : 'Descrição') : 'Tarefa'} · {quandoRelativo(n.em)}</span>
+                    <span className="notif-quando">{n.tipo === 'aviso' ? 'Aviso' : n.tipo === 'mencao' ? (n.comentarioId ? 'Comentário' : 'Descrição') : n.tipo === 'resposta' ? 'Resposta' : n.tipo === 'atualizacao' ? 'Andamento' : 'Tarefa'} · {quandoRelativo(n.em)}</span>
                   </span>
                   {!n.lida && <i className="notif-ponto" aria-label="Não lida" />}
                 </button>

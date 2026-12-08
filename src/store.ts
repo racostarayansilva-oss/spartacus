@@ -2,6 +2,7 @@
 // O esquema do banco definitivo (Supabase) está em supabase/schema.sql com as mesmas entidades.
 
 import type { ConfigAutomacoes } from './lib/automacoes.js';
+import type { ConfigCorretores } from './lib/gestao.js';
 import { useSyncExternalStore } from 'react';
 import { DataISO, hoje, somarDias } from './lib/datas.js';
 import { EtapaRegistrada, TipoProcesso } from './lib/etapas.js';
@@ -36,6 +37,9 @@ export interface Cliente {
   emailGerado?: string;
   /** Pasta do cliente no dossiê: documentos gerados pelo robô e arquivos enviados (o arquivo fica no armazenamento) */
   arquivos?: ArquivoCliente[];
+  /** Última consulta do CNIS (vida contributiva, qualidade de segurado) conferida pela equipe */
+  cnisConsultadoEm?: DataISO;
+  cnisConsultadoPor?: string;
 }
 export interface ArquivoCliente {
   id: string; nome: string; tipo: string; tamanho: number;
@@ -58,7 +62,7 @@ export interface EmailRecebido {
 export interface Notificacao {
   id: string; paraId: string; deId: string;
   /** aviso: mensagem do sistema (tarefaTitulo é o título, trecho o texto, link para onde leva) */
-  tipo: 'tarefa_criada' | 'tarefa_atribuida' | 'mencao' | 'aviso';
+  tipo: 'tarefa_criada' | 'tarefa_atribuida' | 'mencao' | 'aviso' | 'resposta' | 'atualizacao';
   tarefaId: string; tarefaTitulo: string; trecho?: string; comentarioId?: string; link?: string;
   em: string; lida: boolean;
 }
@@ -75,6 +79,8 @@ export interface Processo {
   atualizadoDataJud?: string;
   /** Última busca das publicações do processo no DJEN pelo número (rotina diária "Andamentos pelo DJEN") */
   atualizadoDjen?: string;
+  /** Advogados que aparecem nas publicações do DJEN deste processo (nome e OAB "UF 12345") */
+  advogadosDjen?: { nome: string; oab: string }[];
   /** Ids das etiquetas (Config.etiquetas) */
   etiquetas?: string[];
   /** Etapas que a leitura das movimentações sugeriu e a equipe descartou (não sugere de novo) */
@@ -156,6 +162,8 @@ export interface Tarefa {
   /** Última importação do Legis que gravou esta tarefa (essas gravações não geram notificação) */
   importadaLegisEm?: string;
   intimacaoId?: string;
+  /** Atividade de reserva no repositório jurídico: sem responsável até alguém pegar ou o controle distribuir */
+  repositorio?: boolean;
 }
 export interface Mensagem {
   id: string; dataHora: string; telefone: string; nome: string; texto: string; temAnexo?: boolean;
@@ -258,6 +266,10 @@ export interface Config {
   modelosWord?: ModeloWord[];
   /** Automações ligadas/desligadas (sem valor = padrão de lib/automacoes.ts) */
   automacoes?: ConfigAutomacoes;
+  /** Mensagens aos corretores: quem assina ("Dr. Rômulo") */
+  corretores?: ConfigCorretores;
+  /** Chave da API do relatório de gestão (outros sistemas leem o relatório com ela) */
+  apiGestao?: { chave: string; criadaEm: string };
 }
 
 export interface Banco {

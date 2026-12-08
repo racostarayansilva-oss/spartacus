@@ -7,8 +7,27 @@ export function deepseekConfigurado(): boolean {
   return !!env('DEEPSEEK_API_KEY');
 }
 
+type MensagemChat = { role: 'system' | 'user' | 'assistant'; content: string };
+
 /** Pede ao DeepSeek uma resposta em JSON. */
 export async function gerarJson<T>(instrucoes: string, conteudo: string): Promise<{ dados: T; modelo: string }> {
+  const { texto, modelo } = await completar([{ role: 'system', content: instrucoes }, { role: 'user', content: conteudo }], 0.2);
+  try {
+    // DeepSeek às vezes retorna o JSON com markdown code blocks
+    const json = texto.includes('```') ? texto.slice(texto.indexOf('{'), texto.lastIndexOf('}') + 1) : texto;
+    return { dados: JSON.parse(json) as T, modelo };
+  } catch {
+    throw new ErroApi(502, 'DeepSeek não devolveu um resumo válido. Tente "Regenerar".');
+  }
+}
+
+/** Conversa em texto livre (agentes por área): instruções do agente + as últimas mensagens. */
+export async function conversar(instrucoes: string, mensagens: { papel: 'usuario' | 'agente'; texto: string }[]): Promise<{ texto: string; modelo: string }> {
+  const historico: MensagemChat[] = mensagens.slice(-12).map((m) => ({ role: m.papel === 'agente' ? 'assistant' : 'user', content: String(m.texto || '').slice(0, 12_000) }));
+  return completar([{ role: 'system', content: instrucoes }, ...historico], 0.3);
+}
+
+async function completar(messages: MensagemChat[], temperature: number): Promise<{ texto: string; modelo: string }> {
   const chave = env('DEEPSEEK_API_KEY');
   if (!chave) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY nas variáveis da Vercel.');
 
@@ -25,11 +44,8 @@ export async function gerarJson<T>(instrucoes: string, conteudo: string): Promis
       },
       body: JSON.stringify({
         model: 'deepseek-chat',
-        temperature: 0.2,
-        messages: [
-          { role: 'system', content: instrucoes },
-          { role: 'user', content: conteudo },
-        ],
+        temperature,
+        messages,
       }),
     });
   } catch (e: any) {
@@ -47,14 +63,7 @@ export async function gerarJson<T>(instrucoes: string, conteudo: string): Promis
     throw new ErroApi(502, `DeepSeek respondeu ${r.status}: ${msg.slice(0, 200)}`);
   }
 
-  const texto = corpo?.choices?.[0]?.message?.content || '';
-  try {
-    // DeepSeek às vezes retorna o JSON com markdown code blocks
-    const json = texto.includes('```') ? texto.slice(texto.indexOf('{'), texto.lastIndexOf('}') + 1) : texto;
-    return { dados: JSON.parse(json) as T, modelo: corpo?.model || 'deepseek-chat' };
-  } catch {
-    throw new ErroApi(502, 'DeepSeek não devolveu um resumo válido. Tente "Regenerar".');
-  }
+  return { texto: String(corpo?.choices?.[0]?.message?.content || ''), modelo: corpo?.model || 'deepseek-chat' };
 }
 
 const INSTRUCOES = `Você é assistente jurídico de um escritório de advocacia brasileiro (previdenciário, cível e trabalhista).

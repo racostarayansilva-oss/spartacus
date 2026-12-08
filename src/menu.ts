@@ -24,12 +24,17 @@ export const MENU: ItemMenu[] = [
   ['/audiencias', 'Audiências', 'martelo', 'juridico'],
   ['/pericias', 'Perícias', 'estetoscopio', 'juridico'],
   ['/fluxos', 'Fluxos', 'fluxo', 'juridico'],
+  ['/repositorio', 'Repositório', 'caixa', 'juridico'],
+  ['/conferencia-cnis', 'Conferência do CNIS', 'cnis', 'juridico'],
   ['/documentos', 'Documentos', 'documentos', 'juridico'],
   ['/normas', 'Normas', 'normas', 'juridico'],
   ['/cpf', 'Consulta por CPF', 'cpf', 'juridico'],
   ['/ditado', 'Ditado', 'speak', 'juridico'],
+  ['/agentes', 'Agentes de IA', 'olho', 'juridico'],
+  ['/bases', 'Bases governamentais', 'integracoes', 'juridico'],
   ['/painel', 'Painel', 'painel', 'gestao'],
   ['/producao', 'Produção', 'producao', 'gestao'],
+  ['/gestao', 'Gestão', 'alvo', 'gestao'],
   ['/financeiro', 'Financeiro', 'financeiro', 'gestao'],
   ['/automacoes', 'Automações', 'automacoes', 'sistema'],
   ['/integracoes', 'Integrações', 'integracoes', 'sistema'],
@@ -44,7 +49,7 @@ export const SO_ADMIN = new Set(['/integracoes', '/senhas']);
 export const MENU_MOVEL = ['/', '/processos', '/tarefas', '/agenda', '/clientes', '/controladoria'];
 
 /** Páginas que fazem parte de outro módulo: desligar o módulo pai também as desliga. */
-const MODULO_PAI: Record<string, string> = { '/audiencias': '/tarefas', '/pericias': '/tarefas', '/fluxos': '/tarefas' };
+const MODULO_PAI: Record<string, string> = { '/audiencias': '/tarefas', '/pericias': '/tarefas', '/fluxos': '/tarefas', '/repositorio': '/tarefas', '/conferencia-cnis': '/tarefas' };
 const comFilhos = (desligados: string[]) => [...desligados, ...Object.keys(MODULO_PAI).filter((r) => desligados.includes(MODULO_PAI[r]))];
 
 /** Itens que a pessoa vê: tira os módulos desligados pela plataforma e os de administrador. */

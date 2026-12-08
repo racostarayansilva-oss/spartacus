@@ -32,6 +32,11 @@ import OrganizarPdf from './pages/OrganizarPdf';
 import EditorPdf from './pages/EditorPdf';
 import { FERRAMENTAS_PDF } from './lib/ferramentasPdf';
 import IndicadoresCnis from './pages/IndicadoresCnis';
+import Repositorio from './pages/Repositorio';
+import ConferenciaCnis from './pages/ConferenciaCnis';
+import BasesGov from './pages/BasesGov';
+import Gestao from './pages/Gestao';
+import Agentes from './pages/Agentes';
 import EmailsClientes from './pages/EmailsClientes';
 import DiretorioSenhas from './pages/DiretorioSenhas';
 import Plataforma from './pages/Plataforma';
@@ -196,6 +201,11 @@ function Aplicativo() {
               <Route path="/audiencias" element={<Tarefas key="audiencia" tipoFixo="audiencia" />} />
               <Route path="/pericias" element={<Tarefas key="pericia" tipoFixo="pericia" />} />
               <Route path="/fluxos" element={<Tarefas key="fluxo" tipoFixo="fluxo" />} />
+              <Route path="/repositorio" element={<Repositorio />} />
+              <Route path="/conferencia-cnis" element={<ConferenciaCnis />} />
+              <Route path="/bases" element={<BasesGov />} />
+              <Route path="/gestao" element={<Gestao />} />
+              <Route path="/agentes" element={<Agentes />} />
               <Route path="/clientes" element={<Clientes />} />
               <Route path="/documentos" element={<Documentos />} />
               <Route path="/ditado" element={<Ditado />} />

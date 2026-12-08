@@ -74,7 +74,7 @@ export const movimentoDaComunicacao = (c: Pick<ComunicacaoDjen, 'disponibilizaca
  * Publicações do processo buscadas pelo número no DJEN → andamentos novos no histórico.
  * Na primeira busca (sem atualizadoDjen) é só a carga do histórico: nada conta como "novo" para avisar.
  */
-export function aplicarPublicacoesDoProcesso(p: Processo, comunicacoes: Pick<ComunicacaoDjen, 'disponibilizacao' | 'tipo' | 'tribunal' | 'texto' | 'processo'>[], agora: string): { processo: Processo; novos: MovimentoOficial[]; mudou: boolean } {
+export function aplicarPublicacoesDoProcesso(p: Processo, comunicacoes: (Pick<ComunicacaoDjen, 'disponibilizacao' | 'tipo' | 'tribunal' | 'texto' | 'processo'> & { advogados?: { nome: string; oab: string }[] })[], agora: string): { processo: Processo; novos: MovimentoOficial[]; mudou: boolean } {
   const digitos = somenteDigitos(p.numero);
   const atuais = p.movimentosOficiais || [];
   const vistos = new Set(atuais.map(chaveMovimento));
@@ -89,6 +89,13 @@ export function aplicarPublicacoesDoProcesso(p: Processo, comunicacoes: Pick<Com
   }
   const copia = structuredClone(p);
   if (novos.length) copia.movimentosOficiais = [...novos, ...atuais].sort(maisRecentes);
+  // Advogados que aparecem nas publicações (para achar casos com outro advogado na causa)
+  const advs = new Map((p.advogadosDjen || []).map((a) => [a.oab || a.nome, a]));
+  for (const c of comunicacoes) {
+    if (somenteDigitos(c.processo) !== digitos) continue;
+    for (const a of c.advogados || []) if (a.nome) advs.set(a.oab || a.nome, { nome: a.nome, oab: a.oab });
+  }
+  if (advs.size) copia.advogadosDjen = [...advs.values()];
   copia.atualizadoDjen = agora;
   return { processo: copia, novos: p.atualizadoDjen ? novos.sort(maisRecentes) : [], mudou: true };
 }

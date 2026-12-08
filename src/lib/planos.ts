@@ -15,9 +15,9 @@ export interface Plano {
 
 export const PLANOS: Plano[] = [
   { id: 'recruta', nome: 'Recruta', resumo: 'O essencial: clientes, processos, prazos, atividades, documentos, publicações e financeiro básico.', usuarios: 3 },
-  { id: 'gladiador', nome: 'Gladiador', resumo: 'Recruta + monitor automático do DJEN, e-mails dos clientes, resumo por IA e ditado.', usuarios: 10 },
-  { id: 'general', nome: 'General', resumo: 'Gladiador + consulta por CPF, CRM, painel avançado e financeiro completo.', usuarios: 25 },
-  { id: 'imperador', nome: 'Imperador', resumo: 'Tudo do General, para escritórios que precisam crescer sem limite.', usuarios: null },
+  { id: 'gladiador', nome: 'Gladiador', resumo: 'Recruta + monitor automático do DJEN, e-mails dos clientes, resumo por IA, agentes de IA por área e ditado.', usuarios: 10 },
+  { id: 'general', nome: 'General', resumo: 'Gladiador + consulta por CPF, CRM, painel avançado, relatório de gestão e financeiro completo.', usuarios: 25 },
+  { id: 'imperador', nome: 'Imperador', resumo: 'Versão Prime: tudo do General, bases governamentais em um lugar só e usuários sem limite.', usuarios: null },
 ];
 
 const ORDEM: PlanoId[] = PLANOS.map((p) => p.id);
@@ -25,7 +25,7 @@ const ORDEM: PlanoId[] = PLANOS.map((p) => p.id);
 /** Recursos que dependem do plano. O que não está aqui vale para todos os planos. */
 export type Recurso =
   | 'monitor' | 'emails' | 'ia' | 'ditado'
-  | 'cpf' | 'crm' | 'painelAvancado' | 'financeiroCompleto';
+  | 'cpf' | 'crm' | 'painelAvancado' | 'financeiroCompleto' | 'agentes' | 'gestao' | 'basesGov';
 
 export const RECURSOS: Record<Recurso, { nome: string; minimo: PlanoId; /** módulo do menu, quando o recurso é uma página inteira */ rota?: string }> = {
   monitor: { nome: 'Monitor automático (DJEN e DataJud)', minimo: 'gladiador' },
@@ -36,6 +36,9 @@ export const RECURSOS: Record<Recurso, { nome: string; minimo: PlanoId; /** mód
   crm: { nome: 'CRM', minimo: 'general', rota: '/crm' },
   painelAvancado: { nome: 'Painel avançado (carga da equipe, placar, honorários sobre RPV)', minimo: 'general' },
   financeiroCompleto: { nome: 'Financeiro completo (contratos, fluxo de caixa, DRE, contas e repasses)', minimo: 'general' },
+  agentes: { nome: 'Agentes de IA por área', minimo: 'gladiador', rota: '/agentes' },
+  gestao: { nome: 'Gestão (relatório para o gestor, corretores e panorama da equipe)', minimo: 'general', rota: '/gestao' },
+  basesGov: { nome: 'Bases governamentais (Versão Prime)', minimo: 'imperador', rota: '/bases' },
 };
 
 /** Plano válido; nomes antigos (essencial, profissional, diamante) são convertidos. */

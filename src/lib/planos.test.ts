@@ -22,7 +22,9 @@ describe('planos', () => {
   it('páginas fora do plano somem do menu junto com os módulos desligados', () => {
     expect(rotasForaDoPlano('recruta')).toEqual(expect.arrayContaining(['/emails', '/ditado', '/cpf', '/crm']));
     expect(rotasForaDoPlano('imperador')).toEqual([]);
-    expect(rotasBloqueadas({ plano: 'general', modulos_desligados: ['/normas'] })).toEqual(['/normas']);
+    expect(rotasBloqueadas({ plano: 'general', modulos_desligados: ['/normas'] })).toEqual(['/normas', '/bases']);
+    expect(rotasForaDoPlano('gladiador')).toEqual(expect.arrayContaining(['/gestao', '/bases']));
+    expect(rotasForaDoPlano('gladiador')).not.toContain('/agentes');
     expect(rotasBloqueadas(null)).toEqual([]);
   });
 

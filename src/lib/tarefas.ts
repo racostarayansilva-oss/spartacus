@@ -161,7 +161,7 @@ export function filtrarTarefas(lista: Tarefa[], f: FiltroTarefas, textoExtra: (t
   const busca = norm(f.busca || '').trim();
   const pessoa = f.pessoa === 'eu' ? f.usuarioAtualId || '' : f.pessoa || '';
   const dia = f.hoje || hojeLocal();
-  return lista.filter((t) =>
+  return lista.filter((t) => !t.repositorio &&
     (!pessoa || envolve(t, pessoa)) &&
     (!f.etiqueta || (t.etiquetas || []).includes(f.etiqueta)) &&
     (!f.periodo || noPeriodo(t, f.periodo, dia)) &&

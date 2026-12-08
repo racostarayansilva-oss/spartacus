@@ -1,19 +1,23 @@
 // Automações que rodam no servidor próprio, para todos os escritórios em uso (não dependem de serviço contratado):
 //   alertas de prazo (D-5, D-2, D-0), relatório da semana, e-mail do Meu INSS → prazo, régua de cobrança (A20)
 //   e a agenda em iCalendar de cada pessoa. As regras ficam em src/lib/automacoes.ts e src/lib/cobranca.ts.
-import type { Audiencia, Cliente, Compromisso, EmailRecebido, Lancamento, Notificacao, Processo, Registro, Tarefa } from '../../src/store.js';
+import type { Audiencia, Cliente, Compromisso, Corretor, EmailRecebido, Intimacao, Lancamento, Notificacao, Processo, Registro, Tarefa, Usuario } from '../../src/store.js';
+import { BaseGestao, conferenciaCnis, JANELA_CNIS, mensagensCorretores, relatorioGestao, relatorioGestaoEmTexto } from '../../src/lib/gestao.js';
+import { enviarWhatsapp } from '../monitor/whatsapp.js';
+import { timingSafeEqual } from 'node:crypto';
+import { ErroApi } from '../http.js';
 import {
   alertasDePrazo, automacaoLigada, compromissoDoEmailInss, eventosDaPessoa, gerarIcs, lerEmailInss, notificacoesDosAlertas,
   opcoesCalendarioDaConfig, relatorioEmTexto, relatorioSemanal,
 } from '../../src/lib/automacoes.js';
 import { CobrancaEscritorio, passoCobranca, textoAvisoAtraso } from '../../src/lib/cobranca.js';
 import {
-  equipe, escritorio, EscritorioMonitor, escritoriosEmUso, gravarColecao, gravarEstado, lerColecao, lerConfig, lerIds, rest,
+  equipe, escritorio, EscritorioMonitor, escritoriosEmUso, gravarColecao, gravarEstado, lerColecao, lerConfig, lerEstado, lerIds, rest,
 } from '../monitor/banco.js';
 import { enderecoDoEscritorio, hojeBrasil } from '../monitor/rotinas.js';
 import { enviarEmail } from './correio.js';
 
-export type RotinaAutomacao = 'alertas' | 'relatorio' | 'cobranca';
+export type RotinaAutomacao = 'alertas' | 'relatorio' | 'cobranca' | 'gestao' | 'corretores';
 type Resumo = Record<string, number | string | boolean | undefined>;
 
 const h = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -53,7 +57,95 @@ export async function rodarAlertas(esc: EscritorioMonitor, hoje = hojeBrasil()):
     }).catch(() => false);
     if (enviado) emails++;
   }
-  return { alertas: alertas.length, notificacoes: novas.length, emails };
+  const cnis = automacaoLigada(config, 'alertaCnis') ? await alertarCnis(esc.id, pessoas.filter((p) => p.papel === 'advogado').map((p) => p.auth_id), hoje) : 0;
+  return { alertas: alertas.length, notificacoes: novas.length, emails, cnis };
+}
+
+/** Audiências na janela do CNIS (3 dias antes) sem a consulta conferida: aviso ao responsável do processo. */
+async function alertarCnis(eid: string, admins: string[], hoje: string): Promise<number> {
+  const [audiencias, tarefas, processos, clientes] = await Promise.all([
+    lerColecao<Audiencia>('audiencias', eid), lerColecao<Tarefa>('tarefas', eid), lerColecao<Processo>('processos', eid), lerColecao<Cliente>('clientes', eid),
+  ]);
+  const agora = new Date().toISOString();
+  const avisos: Notificacao[] = [];
+  for (const l of conferenciaCnis({ audiencias, tarefas, processos, clientes }, hoje, JANELA_CNIS)) {
+    if (l.situacao !== 'pendente') continue;
+    const para = l.processo?.responsavelId ? [l.processo.responsavelId] : admins;
+    for (const p of para) avisos.push({
+      id: `cnis-${l.id}-${l.data}-${p}`, paraId: p, deId: 'sistema', tipo: 'aviso', tarefaId: '',
+      tarefaTitulo: `Consultar o CNIS: ${l.cliente?.nome || 'cliente'}`,
+      trecho: `Audiência em ${l.data.split('-').reverse().join('/')}${l.hora ? ` às ${l.hora}` : ''}. Confira vida contributiva e qualidade de segurado e marque como conferido.`,
+      link: '/conferencia-cnis', em: agora, lida: false,
+    });
+  }
+  return (await notificarNovas(eid, avisos)).length;
+}
+
+// ---------- Relatório de gestão (diário) e mensagens aos corretores ----------
+
+async function baseGestao(eid: string): Promise<BaseGestao> {
+  const [tarefas, compromissos, intimacoes, audiencias, processos, clientes, pessoas] = await Promise.all([
+    lerColecao<Tarefa>('tarefas', eid), lerColecao<Compromisso>('compromissos', eid), lerColecao<Intimacao>('intimacoes', eid),
+    lerColecao<Audiencia>('audiencias', eid), lerColecao<Processo>('processos', eid), lerColecao<Cliente>('clientes', eid), equipe(eid),
+  ]);
+  const usuarios: Usuario[] = pessoas.map((p) => ({ id: p.auth_id, nome: p.nome || p.email || '—', papel: p.papel }));
+  return { tarefas, compromissos, intimacoes, audiencias, processos, clientes, usuarios };
+}
+
+export async function rodarGestao(esc: EscritorioMonitor, hoje = hojeBrasil()): Promise<Resumo> {
+  const config = await lerConfig(esc.id);
+  if (!automacaoLigada(config, 'relatorioGestao')) return { desligado: true };
+  const base = await baseGestao(esc.id);
+  const r = relatorioGestao(base, `${hoje.slice(0, 7)}-01`, hoje, hoje);
+  const admins = base.usuarios.filter((u) => u.papel === 'advogado');
+  const baixa = r.equipe.filter((l) => l.baixa).length;
+  const novas = await notificarNovas(esc.id, admins.map((u) => ({
+    id: `gestao-${hoje}-${u.id}`, paraId: u.id, deId: 'sistema', tipo: 'aviso' as const, tarefaId: '',
+    tarefaTitulo: 'Relatório de gestão do dia',
+    trecho: `${r.gargalos.length} gargalo(s), ${r.erros.length} erro(s) jurídico(s) no mês${baixa ? `, ${baixa} pessoa(s) com baixa produtividade` : ''}.`,
+    link: '/gestao', em: new Date().toISOString(), lida: false,
+  })));
+  // Servidor reiniciado depois das 18h: o WhatsApp não vai duas vezes no mesmo dia
+  if (!novas.length) return { gargalos: r.gargalos.length, erros: r.erros.length, repetido: true };
+  const whatsapp = await enviarWhatsapp(relatorioGestaoEmTexto(r, esc.nome, `${enderecoDoEscritorio(esc)}/gestao`), esc.whatsapp).catch(() => false);
+  return { gargalos: r.gargalos.length, erros: r.erros.length, baixa, whatsapp };
+}
+
+export async function rodarCorretores(esc: EscritorioMonitor, hoje = hojeBrasil()): Promise<Resumo> {
+  const config = await lerConfig(esc.id);
+  if (!automacaoLigada(config, 'mensagensCorretores')) return { desligado: true };
+  if (!esc.whatsapp?.instancia) return { semWhatsapp: true };
+  const estado = await lerEstado(esc.id);
+  if (String(estado['auto-corretores']?.fim || '').slice(0, 10) === hoje && estado['auto-corretores']?.situacao === 'ok') return { repetido: true };
+  const [corretores, clientes, processos, audiencias, tarefas] = await Promise.all([
+    lerColecao<Corretor>('corretores', esc.id), lerColecao<Cliente>('clientes', esc.id), lerColecao<Processo>('processos', esc.id),
+    lerColecao<Audiencia>('audiencias', esc.id), lerColecao<Tarefa>('tarefas', esc.id),
+  ]);
+  const hora = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  const msgs = mensagensCorretores({ corretores, clientes, processos, audiencias, tarefas, config: { nomeEscritorio: config.nomeEscritorio || esc.nome, corretores: config.corretores } }, hoje, hora);
+  let enviadas = 0, falhas = 0;
+  for (const m of msgs) {
+    const numero = String(m.corretor.telefone || '').replace(/\D/g, '');
+    if (numero.length < 10) continue;
+    const ok = await enviarWhatsapp(m.texto, { instancia: esc.whatsapp.instancia, destino: numero.length <= 11 ? `55${numero}` : numero }).catch(() => false);
+    if (ok) enviadas++; else falhas++;
+  }
+  return { corretores: msgs.length, enviadas, falhas };
+}
+
+/** API do relatório de gestão: outro sistema lê com a chave do escritório (Gestão → API). */
+export async function relatorioGestaoPorChave(slug: string, chave: string, inicio?: string, fim?: string, hoje = hojeBrasil()) {
+  if (!slug || !chave) throw new ErroApi(401, 'Informe o escritório e a chave da API.');
+  const l: (EscritorioMonitor & { id: string })[] = await rest(`escritorios?select=id,slug,nome,dominios,plano,whatsapp&slug=eq.${encodeURIComponent(slug)}&situacao=in.(implantacao,ativo)`);
+  const esc = l?.[0];
+  const config = esc ? await lerConfig(esc.id) : null;
+  const certa = String(config?.apiGestao?.chave || '');
+  const a = Buffer.from(certa), b = Buffer.from(String(chave));
+  if (!esc || !certa || a.length !== b.length || !timingSafeEqual(a, b)) throw new ErroApi(401, 'Chave da API inválida.');
+  const de = /^\d{4}-\d{2}-\d{2}$/.test(inicio || '') ? inicio! : `${hoje.slice(0, 7)}-01`;
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(fim || '') ? fim! : hoje;
+  const r = relatorioGestao(await baseGestao(esc.id), de, ate, hoje);
+  return { escritorio: esc.nome, geradoEm: new Date().toISOString(), ...r };
 }
 
 // ---------- A16: relatório da semana ----------
@@ -189,7 +281,7 @@ export async function executarAutomacao(rotina: RotinaAutomacao): Promise<void> 
     for (const esc of await escritoriosEmUso()) {
       const inicio = new Date().toISOString();
       try {
-        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : await rodarRelatorio(esc);
+        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : rotina === 'gestao' ? await rodarGestao(esc) : rotina === 'corretores' ? await rodarCorretores(esc) : await rodarRelatorio(esc);
         await gravarEstado(esc.id, `auto-${rotina}`, { situacao: 'ok', inicio, fim: new Date().toISOString(), origem: 'agenda', resumo });
       } catch (e: any) {
         const erro = String(e?.message || e).slice(0, 300);

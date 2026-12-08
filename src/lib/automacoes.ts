@@ -26,10 +26,17 @@ export interface ConfigAutomacoes {
   relatorioSemanal?: boolean;
   /** A6: processo novo já nasce com as tarefas do roteiro do tipo de caso */
   roteiroAoCriarProcesso?: boolean;
+  /** Relatório de gestão diário para os administradores (sino e WhatsApp do escritório) */
+  relatorioGestao?: boolean;
+  /** Mensagens aos corretores pelo WhatsApp do escritório (segunda e quinta) */
+  mensagensCorretores?: boolean;
+  /** Aviso de CNIS a consultar antes da audiência */
+  alertaCnis?: boolean;
 }
 
 export const AUTOMACOES_PADRAO: Required<ConfigAutomacoes> = {
   prazoAutomatico: true, alertasPrazo: true, emailInss: true, relatorioSemanal: true, roteiroAoCriarProcesso: false,
+  relatorioGestao: true, mensagensCorretores: false, alertaCnis: true,
 };
 
 export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: string; texto: string }> = {
@@ -52,6 +59,18 @@ export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: stri
   roteiroAoCriarProcesso: {
     titulo: 'Roteiro de tarefas no processo novo',
     texto: 'Processo cadastrado já recebe as tarefas do roteiro do tipo de caso do cliente (BPC, aposentadoria, salário-maternidade, incapacidade, pensão). Sem esta opção, o roteiro é aplicado pelo botão na ficha do processo.',
+  },
+  relatorioGestao: {
+    titulo: 'Relatório de gestão para o gestor',
+    texto: 'Todo dia útil às 18h: ranking da equipe, baixa produtividade, acertos, gargalos e erros jurídicos (prazos perdidos ou cumpridos com atraso). Vai para o sino dos administradores e para o WhatsApp do escritório, quando configurado.',
+  },
+  mensagensCorretores: {
+    titulo: 'Mensagens automáticas aos corretores',
+    texto: 'Segunda e quinta às 8h30, cada corretor recebe pelo WhatsApp do escritório, em nome de quem assina (Gestão → Corretores), os clientes dele com audiência ou perícia na semana, os documentos que faltam e o número de clientes novos do mês. Só vai para quem tem algo a tratar.',
+  },
+  alertaCnis: {
+    titulo: 'CNIS antes da audiência',
+    texto: 'Quando faltam 3 dias para a audiência e o CNIS do cliente ainda não foi conferido nessa janela, o responsável pelo processo recebe um aviso no sino.',
   },
 };
 

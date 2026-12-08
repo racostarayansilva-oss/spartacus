@@ -1,0 +1,130 @@
+// Agentes de IA por área (Néftis, Atena, Anúbis, Maat e Thoth). A conversa fica só nesta tela;
+// o servidor guarda as instruções de cada agente e não grava nada do que é perguntado.
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useBanco } from '../store';
+import { api } from '../api';
+import { hoje } from '../lib/datas';
+import { AGENTES, agentePorId, IdAgente, MensagemAgente } from '../lib/agentes';
+import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gestao';
+import { BENEFICIOS } from '../lib/dossie';
+import { SoPlano, Topo } from '../components/ui';
+import { Icone } from '../components/icones';
+
+export default function Agentes() {
+  const b = useBanco();
+  const [params, setParams] = useSearchParams();
+  const id = (agentePorId(params.get('agente') || '')?.id || 'neftis') as IdAgente;
+  const agente = agentePorId(id)!;
+  const [conversas, setConversas] = useState<Record<string, MensagemAgente[]>>({});
+  const [texto, setTexto] = useState('');
+  const [processoId, setProcessoId] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+  const fim = useRef<HTMLDivElement>(null);
+  const msgs = conversas[id] || [];
+  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, carregando]);
+
+  // Contexto: Thoth recebe o panorama; os demais, o processo escolhido (sem nome nem CPF do cliente)
+  const contexto = useMemo(() => {
+    const h = hoje();
+    if (id === 'thoth') {
+      const r = relatorioGestao(b, `${h.slice(0, 7)}-01`, h, h);
+      return {
+        hoje: h,
+        equipe: panoramaEquipe(b, h).map(({ id: _id, ...p }) => p),
+        corretores: panoramaCorretores(b, h).map(({ id: _id, ...k }) => k),
+        gargalos: r.gargalos.map((g) => ({ titulo: g.titulo, quantidade: g.quantidade })),
+        errosNoMes: r.erros.length,
+      };
+    }
+    const p = b.processos.find((x) => x.id === processoId);
+    if (!p) return null;
+    const c = b.clientes.find((x) => x.id === p.clienteId);
+    return {
+      processo: {
+        numero: p.numero, tipo: p.tipo, assunto: p.assunto, valor: p.valor,
+        beneficio: c?.beneficio ? BENEFICIOS[c.beneficio]?.rotulo : undefined,
+        classe: p.dadosJudiciais?.classe, orgao: p.dadosJudiciais?.orgao,
+        movimentos: (p.movimentosOficiais || []).slice(0, 12).map((m) => ({ data: m.data, nome: m.nome, complemento: (m.complemento || '').slice(0, 300) })),
+      },
+    };
+  }, [id, processoId, b]);
+
+  const enviar = async (pergunta: string) => {
+    const q = pergunta.trim();
+    if (!q || carregando) return;
+    const nova = [...msgs, { papel: 'usuario' as const, texto: q }];
+    setConversas((c) => ({ ...c, [id]: nova }));
+    setTexto(''); setErro(''); setCarregando(true);
+    try {
+      const r = await api<{ texto: string }>('ia/agente', { method: 'POST', body: JSON.stringify({ agente: id, mensagens: nova, contexto }) });
+      setConversas((c) => ({ ...c, [id]: [...nova, { papel: 'agente', texto: r.texto }] }));
+    } catch (e: any) {
+      setErro(e?.message || 'Não deu para falar com o agente.');
+    } finally {
+      setCarregando(false);
+    }
+  };
+  const aoEnviar = (e: FormEvent) => { e.preventDefault(); void enviar(texto); };
+
+  return (
+    <>
+      <Topo titulo="Agentes" subtitulo="Especialistas de IA por área. Apoiam a análise; a decisão e a assinatura são do advogado." />
+      <SoPlano recurso="agentes">
+        <div className="agentes-grade" role="tablist">
+          {AGENTES.map((a) => (
+            <button key={a.id} role="tab" aria-selected={a.id === id} className={`agente-cartao${a.id === id ? ' ativo' : ''}`} onClick={() => setParams({ agente: a.id }, { replace: true })}>
+              <span className="agente-icone"><Icone nome={a.icone} tamanho={18} /></span>
+              <span className="agente-nome">{a.nome}</span>
+              <span className="agente-area">{a.area}</span>
+            </button>
+          ))}
+        </div>
+
+        <section className="cartao agente-chat">
+          <header className="agente-cab">
+            <div>
+              <h3 style={{ margin: 0 }}>{agente.nome} <span className="mudo">· {agente.area}</span></h3>
+              <p className="mudo" style={{ margin: '4px 0 0' }}>{agente.resumo} <i>{agente.origem}.</i></p>
+            </div>
+            {id !== 'thoth' ? (
+              <label className="campo" style={{ minWidth: 260 }}>Processo em análise (opcional)
+                <select value={processoId} onChange={(e) => setProcessoId(e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {b.processos.slice(0, 2000).map((p) => <option key={p.id} value={p.id}>{p.numero} — {p.assunto}</option>)}
+                </select>
+              </label>
+            ) : <span className="etiqueta azul">Lê o panorama da equipe e dos corretores</span>}
+          </header>
+
+          <div className="agente-mensagens" aria-live="polite">
+            {!msgs.length && (
+              <div className="agente-sugestoes">
+                {agente.sugestoes.map((s) => <button key={s} className="btn pequeno" onClick={() => void enviar(s)}>{s}</button>)}
+              </div>
+            )}
+            {msgs.map((m, i) => (
+              <div key={i} className={`agente-msg ${m.papel}`}>
+                {m.papel === 'agente' && <span className="agente-quem">{agente.nome}</span>}
+                <div className="agente-texto">{m.texto}</div>
+              </div>
+            ))}
+            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><div className="agente-texto mudo">Pensando…</div></div>}
+            {erro && <div className="erro">{erro}</div>}
+            <div ref={fim} />
+          </div>
+
+          <form className="agente-entrada" onSubmit={aoEnviar}>
+            <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Pergunte a ${agente.nome}…`}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(texto); } }} />
+            <div className="flex">
+              <button className="btn primario" disabled={!texto.trim() || carregando}><Icone nome="enviar" tamanho={14} /> Enviar</button>
+              {msgs.length > 0 && <button type="button" className="btn fantasma" onClick={() => setConversas((c) => ({ ...c, [id]: [] }))}>Nova conversa</button>}
+            </div>
+          </form>
+        </section>
+      </SoPlano>
+    </>
+  );
+}

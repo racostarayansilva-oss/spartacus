@@ -60,6 +60,7 @@ export function mencionados(texto: string | undefined, usuarios: Usuario[]): str
   return [...new Set(partesComMencao(texto, usuarios).map((p) => p.usuarioId).filter(Boolean) as string[])];
 }
 
+const SITUACAO: Record<Tarefa['coluna'], string> = { afazer: 'a fazer', fazendo: 'em andamento', revisao: 'em revisão', concluido: 'concluída' };
 const pessoas = (t: Tarefa) => [...new Set([t.responsavelId, ...(t.participantes || [])].filter(Boolean))];
 const trecho = (s: string) => (s.length > 140 ? s.slice(0, 137).trimEnd() + '…' : s);
 
@@ -100,8 +101,15 @@ export function derivarNotificacoes(
       const vistos = new Set((a.comentarios || []).map((c) => c.id));
       for (const c of t.comentarios!) {
         if (vistos.has(c.id)) continue;
-        for (const m of mencionados(c.texto, usuarios)) avisar(m, 'mencao', t, c.usuarioId, { trecho: trecho(c.texto), comentarioId: c.id });
+        const marcados = mencionados(c.texto, usuarios);
+        for (const m of marcados) avisar(m, 'mencao', t, c.usuarioId, { trecho: trecho(c.texto), comentarioId: c.id });
+        // Resposta na demanda: quem criou a tarefa fica sabendo (se já não foi mencionado)
+        if (t.criadaPor && !marcados.includes(t.criadaPor)) avisar(t.criadaPor, 'resposta', t, c.usuarioId, { trecho: trecho(c.texto), comentarioId: c.id });
       }
+    }
+    // Andamento da demanda: quem criou fica sabendo quando a situação muda
+    if (t.criadaPor && a.coluna !== t.coluna) {
+      avisar(t.criadaPor, 'atualizacao', t, autorId, { trecho: `Situação: ${SITUACAO[t.coluna]}` });
     }
   }
   return novas;
@@ -114,7 +122,7 @@ export function tarefasMudaramPessoas(antes: Tarefa[], depois: Tarefa[]): boolea
   return depois.some((t) => {
     const a = mapa.get(t.id);
     return !a || a.responsavelId !== t.responsavelId || (a.participantes || []).join() !== (t.participantes || []).join()
-      || (a.descricao || '') !== (t.descricao || '') || (a.comentarios || []).length !== (t.comentarios || []).length;
+      || a.coluna !== t.coluna || (a.descricao || '') !== (t.descricao || '') || (a.comentarios || []).length !== (t.comentarios || []).length;
   });
 }
 
@@ -123,4 +131,6 @@ export const TEXTO_TIPO: Record<Notificacao['tipo'], string> = {
   tarefa_atribuida: 'colocou você na tarefa',
   mencao: 'mencionou você em',
   aviso: '',
+  resposta: 'respondeu na sua demanda',
+  atualizacao: 'atualizou a sua demanda',
 };
