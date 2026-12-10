@@ -29,8 +29,16 @@ export function PastaCliente({ c }: { c: Cliente }) {
 
   const excluir = async (a: ArquivoCliente) => {
     if (!confirm(`Excluir “${a.nome}” da pasta de ${c.nome}?`)) return;
-    await apagarArquivo('documentos', a.arquivo).catch(() => {});
-    mudar((x) => { x.arquivos = (x.arquivos || []).filter((y) => y.id !== a.id); });
+    // Só tira da pasta depois de apagar do armazenamento: senão o arquivo do cliente fica lá sem referência (LGPD)
+    setOcupado(a.id); setMsg(null);
+    try {
+      await apagarArquivo('documentos', a.arquivo);
+      mudar((x) => { x.arquivos = (x.arquivos || []).filter((y) => y.id !== a.id); });
+    } catch (e: any) {
+      setMsg({ tipo: 'erro', texto: e.message });
+    } finally {
+      setOcupado('');
+    }
   };
 
   const enviar = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -82,7 +90,7 @@ export function PastaCliente({ c }: { c: Cliente }) {
               </span>
               <span className="flex" style={{ gap: 4 }}>
                 <button className="icone-btn" title="Baixar" aria-label={`Baixar ${a.nome}`} onClick={() => baixar(a)} disabled={ocupado === a.id}><Icone nome="baixar" tamanho={16} /></button>
-                <button className="icone-btn" title="Excluir" aria-label={`Excluir ${a.nome}`} onClick={() => excluir(a)}><Icone nome="lixeira" tamanho={16} /></button>
+                <button className="icone-btn" title="Excluir" aria-label={`Excluir ${a.nome}`} onClick={() => excluir(a)} disabled={ocupado === a.id}><Icone nome="lixeira" tamanho={16} /></button>
               </span>
             </li>
           ))}

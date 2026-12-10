@@ -1,5 +1,5 @@
 // Situação do monitor automático (DJEN pela OAB, DJEN por processo e, se ligado, DataJud) que roda no servidor próprio.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useBanco, usuarioAtual } from '../store';
 
@@ -30,11 +30,13 @@ export function MonitorAutomatico() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [msg, setMsg] = useState('');
 
-  const carregar = () => api<Estado>('monitor/estado').then(setEstado).catch(() => setEstado(null));
+  // Só some quando a rota não existe (404, Vercel) ou o acesso é negado; uma falha passageira (rede, 5xx) mantém o último estado
+  const carregar = () => api<Estado>('monitor/estado').then(setEstado).catch((e: any) => { if (e?.status >= 400 && e?.status < 500) setEstado(null); });
+  const recarga = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
     carregar();
     const t = setInterval(carregar, 30_000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); clearTimeout(recarga.current); };
   }, []);
 
   // Na Vercel (sem servidor próprio) a rota não existe: o quadro não aparece.
@@ -45,7 +47,7 @@ export function MonitorAutomatico() {
     try {
       const x = await api<{ iniciado: boolean; mensagem?: string }>('monitor/executar', { method: 'POST', body: JSON.stringify({ rotina: r }) });
       setMsg(x.iniciado ? `${NOME[r]}: começou. Pode levar alguns minutos; os avisos chegam no sino.` : x.mensagem || '');
-      setTimeout(carregar, 1500);
+      recarga.current = setTimeout(carregar, 1500);
     } catch (e: any) {
       setMsg(e.message);
     }

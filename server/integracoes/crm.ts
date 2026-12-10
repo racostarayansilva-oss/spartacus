@@ -76,6 +76,8 @@ export async function sessaoCrm(sessao: Sessao | null): Promise<{ url: string; t
       headers: { 'Content-Type': 'application/json', 'X-Spartacus-Token': cfg.token },
       body: JSON.stringify({ email: sessao.email.toLowerCase() }),
       signal: AbortSignal.timeout(15_000),
+      // Não segue redirecionamento: um CRM malicioso poderia apontar para endereços internos do servidor (SSRF)
+      redirect: 'manual',
     });
   } catch {
     throw new ErroApi(504, 'O servidor do CRM não respondeu. Ele pode estar reiniciando; tente de novo em instantes.');

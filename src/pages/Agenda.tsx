@@ -28,13 +28,30 @@ export default function Agenda() {
   const lista = b.compromissos.filter((c) => c.status === filtro).sort((x, y) => (filtro === 'pendente' ? x.data.localeCompare(y.data) : y.data.localeCompare(x.data)));
   const h = hoje();
 
-  const salvarNovo = (titulo?: string, dataFatal?: string, origem?: Compromisso['origem'], baseLegal?: string) => {
-    const t = titulo ?? novo.titulo;
-    if (!t.trim()) return;
+  // A calculadora e o formulário de compromisso têm títulos e erros separados (antes um preenchia o outro)
+  const [tituloPrazo, setTituloPrazo] = useState('');
+  const [erroPrazo, setErroPrazo] = useState('');
+  const [erroNovo, setErroNovo] = useState('');
+
+  const agendarFatal = (r: ResultadoPrazo) => {
+    if (!tituloPrazo.trim()) return setErroPrazo('Dê um título ao prazo antes de agendar.');
     alterar((db) => {
-      db.compromissos.push({ ...novo, id: novoId(), titulo: t, data: dataFatal ?? novo.data, origem: origem ?? novo.origem, status: 'pendente', base: baseLegal });
+      db.compromissos.push({
+        id: novoId(), titulo: tituloPrazo.trim(), data: r.fatal, origem: base === 'corrido' ? 'inss' : 'judicial', status: 'pendente',
+        responsavelId: b.config.usuarioAtualId, processoId: null,
+        base: `${dias} dias ${r.modo === 'uteis' ? 'úteis' : 'corridos'} a partir de ${formatar(data)}`,
+      });
     });
-    setNovo({ ...novo, titulo: '' });
+    setTituloPrazo(''); setErroPrazo('');
+  };
+
+  const salvarNovo = () => {
+    if (!novo.titulo.trim()) return setErroNovo('Informe o título do compromisso.');
+    if (!novo.data) return setErroNovo('Informe a data do compromisso.');
+    alterar((db) => {
+      db.compromissos.push({ ...novo, id: novoId(), titulo: novo.titulo.trim(), status: 'pendente' });
+    });
+    setNovo({ ...novo, titulo: '' }); setErroNovo('');
   };
 
   return (
@@ -72,9 +89,10 @@ export default function Agenda() {
               )}
               {res.avisos.map((a) => <div key={a} className="aviso mt">{a}</div>)}
               <div className="flex mt">
-                <input placeholder="Título do prazo para agendar" value={novo.titulo} onChange={(e) => setNovo({ ...novo, titulo: e.target.value })} style={{ flex: 1 }} />
-                <button className="btn primario" onClick={() => salvarNovo(undefined, res!.fatal, base === 'corrido' ? 'inss' : 'judicial', `${dias} dias ${res!.modo === 'uteis' ? 'úteis' : 'corridos'} a partir de ${formatar(data)}`)}>Agendar data fatal</button>
+                <input placeholder="Título do prazo para agendar" aria-label="Título do prazo para agendar" value={tituloPrazo} onChange={(e) => { setTituloPrazo(e.target.value); setErroPrazo(''); }} onKeyDown={(e) => e.key === 'Enter' && agendarFatal(res!)} style={{ flex: 1 }} />
+                <button className="btn primario" onClick={() => agendarFatal(res!)}>Agendar data fatal</button>
               </div>
+              {erroPrazo && <div className="erro mt" role="alert">{erroPrazo}</div>}
             </div>
           )}
         </div>
@@ -82,7 +100,7 @@ export default function Agenda() {
         <div className="cartao">
           <h3>Novo compromisso</h3>
           <div className="grade" style={{ gap: 10 }}>
-            <Campo rotulo="Título"><input value={novo.titulo} onChange={(e) => setNovo({ ...novo, titulo: e.target.value })} /></Campo>
+            <Campo rotulo="Título"><input value={novo.titulo} onChange={(e) => { setNovo({ ...novo, titulo: e.target.value }); setErroNovo(''); }} /></Campo>
             <div className="linha-campos">
               <Campo rotulo="Data"><input type="date" value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} /></Campo>
               <Campo rotulo="Origem">
@@ -102,6 +120,7 @@ export default function Agenda() {
                 {b.processos.map((p) => <option key={p.id} value={p.id}>{p.numero}</option>)}
               </select>
             </Campo>
+            {erroNovo && <div className="erro" role="alert">{erroNovo}</div>}
             <div><button className="btn primario" onClick={() => salvarNovo()}>Adicionar</button></div>
             <p className="mudo" style={{ margin: 0 }}>Exigência do INSS: use “Corridos (INSS)” com 30 dias. Pela IN 212/2026, exigência sem resposta em 30 dias pode encerrar o pedido sem análise de mérito.</p>
           </div>

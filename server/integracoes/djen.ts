@@ -67,7 +67,7 @@ export async function paginaComunicacoes(oab: string, uf: string, inicio: string
 
 /** Todas as publicações de um processo (pelo número CNJ), de qualquer data e de qualquer parte. Até 3 páginas. */
 export async function comunicacoesPorProcesso(numero: string): Promise<Comunicacao[]> {
-  const digitos = String(numero || '').replace(/D/g, '');
+  const digitos = String(numero || '').replace(/\D/g, '');
   if (digitos.length !== 20) throw new ErroApi(400, 'Número de processo inválido.');
   const pagina = async (n: number) => {
     const q = new URLSearchParams({ numeroProcesso: digitos, itensPorPagina: '100', pagina: String(n) });

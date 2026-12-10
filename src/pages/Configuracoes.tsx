@@ -285,8 +285,9 @@ export default function Configuracoes() {
     const blob = new Blob([exportarJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `spartacus-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `spartacus-backup-${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}.json`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000); // libera o backup da memória
   };
 
   return (
@@ -312,7 +313,7 @@ export default function Configuracoes() {
                     <input value={o.numero} style={{ width: 120 }} className="mono" aria-label="Número"
                       onChange={(e) => alterar((db) => { db.config.oabs[i].numero = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); })} />
                   </span>
-                  <button className="btn pequeno perigo" onClick={() => alterar((db) => { db.config.oabs.splice(i, 1); })} aria-label="Remover OAB">✕</button>
+                  <button className="btn pequeno perigo" onClick={() => { if (confirm(`Remover a OAB ${o.numero || ''}/${o.uf || ''}? As publicações dela deixam de ser monitoradas no DJEN.`)) alterar((db) => { db.config.oabs.splice(i, 1); }); }} aria-label={`Remover OAB ${o.numero}/${o.uf}`}>✕</button>
                 </li>
               ))}
             </ul>
@@ -336,7 +337,7 @@ export default function Configuracoes() {
           <ul className="lista mt">
             {b.config.feriadosExtras.map((f, i) => (
               <li key={i}><span><span className="num">{formatar(f.data)}</span> {f.nome} <span className="etiqueta">{f.escopo}</span></span>
-                <button className="btn pequeno perigo" onClick={() => alterar((db) => { db.config.feriadosExtras.splice(i, 1); })}>✕</button></li>
+                <button className="btn pequeno perigo" onClick={() => { if (confirm(`Remover o feriado ${f.nome} (${formatar(f.data)})? Os prazos passam a contar esse dia como útil.`)) alterar((db) => { db.config.feriadosExtras.splice(i, 1); }); }} aria-label={`Remover feriado ${f.nome}`}>✕</button></li>
             ))}
           </ul>
         </div>

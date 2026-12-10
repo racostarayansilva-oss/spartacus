@@ -57,10 +57,19 @@ export async function rodarDjen(esc: EscritorioMonitor, diasAtras = 2): Promise<
   const fim = hojeBrasil();
   const inicio = somarDias(fim, -diasAtras);
   const comunicacoes: Comunicacao[] = [];
+  // Uma OAB que falha (429, tempo esgotado) não pode descartar o que as outras já trouxeram
+  const falhas: string[] = [];
+  let primeiroErro: unknown;
   for (const o of oabs) {
-    comunicacoes.push(...(await comunicacoesPorOab(o.numero, o.uf, inicio, fim)));
+    try {
+      comunicacoes.push(...(await comunicacoesPorOab(o.numero, o.uf, inicio, fim)));
+    } catch (e) {
+      falhas.push(`${o.numero}/${o.uf}`);
+      primeiroErro ??= e;
+    }
     await esperar(3500); // o DJEN aceita 20 consultas por minuto
   }
+  if (falhas.length === oabs.length) throw primeiroErro;
   const [processos, clientes, intimacoesIds] = await Promise.all([
     lerColecao<Processo>('processos', esc.id), lerColecao<Cliente>('clientes', esc.id), lerIds('intimacoes', esc.id),
   ]);
@@ -75,6 +84,7 @@ export async function rodarDjen(esc: EscritorioMonitor, diasAtras = 2): Promise<
   return {
     periodo: `${dataBr(inicio)} a ${dataBr(fim)}`, comunicacoes: comunicacoes.length, intimacoesNovas: r.intimacoes.length,
     processosNovos: r.processosNovos.length, clientesNovos: r.clientesNovos.length, prazosAutomaticos: auto.prazos, ...aviso,
+    ...(falhas.length ? { oabsComFalha: falhas.join(', ') } : {}),
   };
 }
 
@@ -216,8 +226,13 @@ const filaGeral = new Set<Rotina>();
  */
 export async function executar(rotina: Rotina, origem: 'agenda' | 'manual', eid?: string): Promise<void> {
   if (eid) {
-    const esc = await escritorio(eid);
-    if (esc) await executarNoEscritorio(rotina, esc, origem);
+    // Sem try/catch aqui, uma falha do Supabase viraria rejeição não tratada e derrubaria o servidor
+    try {
+      const esc = await escritorio(eid);
+      if (esc) await executarNoEscritorio(rotina, esc, origem);
+    } catch (e: any) {
+      console.error(`[monitor] ${rotina} (${eid}):`, String(e?.message || e).slice(0, 200));
+    }
     return;
   }
   if (filaGeral.has(rotina)) return;

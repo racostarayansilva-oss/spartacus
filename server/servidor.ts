@@ -14,6 +14,9 @@ import { ipDoCliente, Limitador, regrasDoCaminho } from './limite.js';
 import { ehSitePublico, robots, sitemap } from './seo.js';
 import { contratar, webhookAsaas } from './integracoes/asaas.js';
 
+// Uma promessa rejeitada sem tratamento não pode derrubar o servidor de todos os escritórios
+process.on('unhandledRejection', (e: any) => console.error('[servidor] rejeição não tratada:', String(e?.stack || e?.message || e).slice(0, 500)));
+
 const limitador = new Limitador();
 setInterval(() => limitador.limpar(), 5 * 60_000).unref();
 

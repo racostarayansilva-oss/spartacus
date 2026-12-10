@@ -15,7 +15,7 @@ import { ROTEIROS, tarefasDoRoteiro } from '../lib/automacoes';
 import { CORES_ETIQUETA } from '../lib/dadosIniciais';
 import { Icone } from '../components/icones';
 import { AbaTarefa, Avatares, BuscaProcesso, CartaoTarefa, etiquetasDaTarefa, ModalTarefa, novaTarefa } from '../components/TarefaUI';
-import { Campo, cortar, Modal, Segmentos, SoPlano, TagPlano, Topo, Vazio } from '../components/ui';
+import { Campo, cortar, Modal, Segmentos, SoPlano, TagPlano, Topo, useSinalNaUrl, Vazio } from '../components/ui';
 
 type Visao = 'quadro' | 'lista' | 'calendario' | 'geral' | 'desempenho' | 'config';
 const VISOES: { id: Visao; rotulo: string; icone: string }[] = [
@@ -67,11 +67,10 @@ export default function Tarefas({ tipoFixo }: { tipoFixo?: TipoTarefa } = {}) {
   const [fluxo, setFluxo] = useState(false);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // Link direto da Área de trabalho e da busca: ?tarefa=id abre a atividade; ?nova=1 abre uma nova
-  const [aberta, setAberta] = useState<{ t: Partial<Tarefa>; aba: AbaTarefa } | null>(() => {
-    const t = b.tarefas.find((x) => x.id === params.get('tarefa'));
-    if (t) return { t, aba: 'detalhes' };
-    return params.get('nova') === '1' && tipoFixo !== 'fluxo' ? { t: novaTarefa(b, tipoFixo ? { tipo: tipoFixo } : {}), aba: 'detalhes' } : null;
-  });
+  // (também quando a pessoa já está nesta página; o parâmetro sai da URL ao abrir)
+  const [aberta, setAberta] = useState<{ t: Partial<Tarefa>; aba: AbaTarefa } | null>(null);
+  useSinalNaUrl('tarefa', (id) => { const t = b.tarefas.find((x) => x.id === id); if (t) setAberta({ t, aba: 'detalhes' }); });
+  useSinalNaUrl('nova', (v) => { if (v === '1' && tipoFixo !== 'fluxo') setAberta({ t: novaTarefa(b, tipoFixo ? { tipo: tipoFixo } : {}), aba: 'detalhes' }); });
 
   useEffect(() => { try { localStorage.setItem(CHAVE_PESSOA, pessoa); } catch { /* sem armazenamento */ } }, [pessoa]);
 

@@ -31,9 +31,11 @@ function CrmDoEscritorio() {
     setSalvando(false);
   };
   const remover = async () => {
-    setMsg(null);
+    if (!confirm('Desconectar o CRM? A configuração e o token de SSO serão apagados e ninguém do escritório conseguirá abrir o CRM pelo Spartacus até conectar de novo.')) return;
+    setMsg(null); setSalvando(true);
     try { await api('crm/config', { method: 'DELETE' }); aplicar(null); setForm({ url: '', apiUrl: '', caminhoSso: '/api/v1/sso/spartacus', token: '' }); setMsg({ tipo: 'aviso', texto: 'CRM desconectado.' }); }
     catch (er: any) { setMsg({ tipo: 'erro', texto: er.message }); }
+    setSalvando(false);
   };
   return (
     <form className="cartao grade" style={{ gap: 12 }} onSubmit={salvar}>
@@ -52,7 +54,7 @@ function CrmDoEscritorio() {
       {msg && <div className={msg.tipo} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</div>}
       <div className="flex">
         <button className="btn primario" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar CRM'}</button>
-        {cfg && <button className="btn fantasma" type="button" onClick={remover}>Desconectar</button>}
+        {cfg && <button className="btn fantasma" type="button" onClick={remover} disabled={salvando}>Desconectar</button>}
       </div>
     </form>
   );

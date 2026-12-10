@@ -97,11 +97,11 @@ export default function OrganizarPdf() {
         <>
           <p className="mudo" style={{ marginTop: 0 }}>
             <b>{arquivo.nome}</b> · {tamanhoLegivel(arquivo.bytes.length)} · {original.length} página(s) no original
-            <button className="btn fantasma pequeno" style={{ marginLeft: 8 }} onClick={() => { setArquivo(null); setPaginas([]); setOriginal([]); }}>Trocar arquivo</button>
+            <button className="btn fantasma pequeno" style={{ marginLeft: 8 }} onClick={() => { if (mudou && !confirm('Trocar de arquivo descarta as alterações nas páginas. Continuar?')) return; setArquivo(null); setPaginas([]); setOriginal([]); }}>Trocar arquivo</button>
           </p>
           <ol className="pdf-miniaturas">
             {paginas.map((p, i) => (
-              <li key={`${p.indice}-${i}`} draggable
+              <li key={p.indice} draggable
                 className={`${arrastando === i ? 'arrastando' : ''}${sobre === i && arrastando !== i ? ' sobre' : ''}`}
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setArrastando(i); }}
                 onDragEnd={() => { setArrastando(null); setSobre(null); }}

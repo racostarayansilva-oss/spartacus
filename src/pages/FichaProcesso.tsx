@@ -118,7 +118,7 @@ function Ficha({ p }: { p: Processo }) {
           <div style={{ minWidth: 0 }}>
             <div className="ficha-numero">
               #{p.numero}
-              <button className="btn pequeno fantasma" onClick={async () => { await navigator.clipboard.writeText(p.numero); setCopiado(true); setTimeout(() => setCopiado(false), 1500); }}>
+              <button className="btn pequeno fantasma" onClick={async () => { try { await navigator.clipboard.writeText(p.numero); setCopiado(true); setTimeout(() => setCopiado(false), 1500); } catch { prompt('Copie o número do processo:', p.numero); } }}>
                 {copiado ? 'Copiado' : 'Copiar'}
               </button>
             </div>
@@ -199,6 +199,8 @@ function VidaDoProcesso({ p }: { p: Processo }) {
   const [editando, setEditando] = useState<number | null>(null);
 
   const registrar = () => {
+    // Depois da última etapa pendente o seletor continua na que acabou de ser registrada: evita registrar duas vezes
+    if (feitas.has(etapa) && !confirm(`A etapa "${etapa}" já foi registrada. Registrar de novo?`)) return;
     // Sentença, recurso, DER, ajuizamento e audiência também alimentam o Painel
     alterar((db) => registrarEtapa(db, p.id, { etapa, data, obs: obs.trim() || undefined, resultado: etapa === 'Sentença' ? resultado : undefined }, db.config.usuarioAtualId, novoId));
     setObs('');
@@ -371,7 +373,7 @@ function Movimentacoes({ p }: { p: Processo }) {
       {resultado && <div className="aviso mt" aria-live="polite">{resultado}</div>}
       {!p.movimentosOficiais?.length ? <Vazio>Sem movimentações ainda. Clique em “Buscar publicações agora” ou aguarde a conferência da noite.</Vazio> : (
         <div className="mt">
-          {p.movimentosOficiais.map((m, i) => <ItemMovimentacao key={i} data={m.data} titulo={m.nome} texto={m.complemento} />)}
+          {p.movimentosOficiais.map((m, i) => <ItemMovimentacao key={`${m.data}|${m.nome}|${i}`} data={m.data} titulo={m.nome} texto={m.complemento} />)}
         </div>
       )}
     </div>
@@ -389,10 +391,14 @@ function GrupoFamiliar({ p }: { p: Processo }) {
     alterar((db) => { db.processos.find((y) => y.id === p.id)!.grupoFamiliar.push({ ...m, id: novoId() }); });
     setM(vazio);
   };
-  const remover = (id: string) => alterar((db) => {
-    const x = db.processos.find((y) => y.id === p.id)!;
-    x.grupoFamiliar = x.grupoFamiliar.filter((g) => g.id !== id);
-  });
+  const remover = (id: string) => {
+    const g = p.grupoFamiliar.find((y) => y.id === id);
+    if (!confirm(`Remover ${g?.nome || 'este membro'} do grupo familiar?`)) return;
+    alterar((db) => {
+      const x = db.processos.find((y) => y.id === p.id)!;
+      x.grupoFamiliar = x.grupoFamiliar.filter((g) => g.id !== id);
+    });
+  };
 
   return (
     <div className="cartao secao">
@@ -407,7 +413,7 @@ function GrupoFamiliar({ p }: { p: Processo }) {
                   <td>{g.nome}</td><td>{g.parentesco}</td><td>{g.sexo}</td>
                   <td className="num">{formatar(g.nascimento)}</td><td className="num">{idade(g.nascimento, h)}</td>
                   <td className="num">{formatar(g.ultimoParto)}</td><td className="num">{formatar(g.partoPrevisto)}</td>
-                  <td><button className="btn pequeno perigo" onClick={() => remover(g.id)} aria-label="Remover">✕</button></td>
+                  <td><button className="btn pequeno perigo" onClick={() => remover(g.id)} aria-label={`Remover ${g.nome}`}>✕</button></td>
                 </tr>
               ))}
             </tbody>

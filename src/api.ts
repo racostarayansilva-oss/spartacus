@@ -20,6 +20,6 @@ export async function api<T = any>(caminho: string, init: RequestInit = {}): Pro
   } catch {
     /* resposta sem JSON */
   }
-  if (!r.ok) throw new Error(dados?.erro || `Erro ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(dados?.erro || `Erro ${r.status}`), { status: r.status });
   return dados as T;
 }

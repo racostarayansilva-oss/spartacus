@@ -1,6 +1,6 @@
 // Normas: busca em todo o catálogo de normas federais (Senado) + fichas do escritório.
 // Uma busca acha a norma pelo número ("8.213/91"), pelo apelido ("CLT", "LOAS") ou pelo assunto ("aposentadoria rural").
-import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, KeyboardEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { alterar, useBanco } from '../store';
 import { AreaNorma, buscarFichas, FichaNorma } from '../lib/normas';
@@ -302,7 +302,8 @@ function DetalheNorma({ id: idInicial, artigo, aoFechar }: { id: string; artigo?
                   <strong style={{ fontSize: 13 }}>{g} <span className="mudo num">({rs.length})</span></strong>
                   <ul className="lista">
                     {rs.map((r, i) => (
-                      <li key={r.id + i} className={r.id ? 'clicavel' : ''} style={{ cursor: r.id ? 'pointer' : undefined }} onClick={() => r.id && (setPilha([...pilha, r.id]), setAba('texto'))}>
+                      <li key={r.id + i} className={r.id ? 'clicavel' : ''} style={{ cursor: r.id ? 'pointer' : undefined }} onClick={() => r.id && (setPilha([...pilha, r.id]), setAba('texto'))}
+                        {...(r.id ? { role: 'button', tabIndex: 0, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPilha([...pilha, r.id!]); setAba('texto'); } } } : {})}>
                         <span>{r.norma}{r.itens && <div className="mudo" style={{ fontSize: 12 }}>{r.itens}</div>}</span>
                         <span className="mudo num">{r.data}</span>
                       </li>

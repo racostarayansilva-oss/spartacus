@@ -7,7 +7,7 @@ import { formatar, hoje } from '../lib/datas';
 import { moeda } from '../lib/honorarios';
 import { partesDoAssunto } from '../lib/processos';
 
-import { cortar, Paginacao, Stat, Topo, Vazio } from '../components/ui';
+import { cortar, Paginacao, Stat, Topo, useSinalNaUrl, Vazio } from '../components/ui';
 import { ImportarOab } from './ImportarOab';
 import { baixarXlsx } from '../lib/xlsx';
 import { abaProcessos } from '../lib/exportarProcessos';
@@ -31,7 +31,9 @@ export default function Processos() {
   const etiquetaNaUrl = params.get('etiqueta');
   useEffect(() => { if (etiquetaNaUrl) { setEtiqueta(etiquetaNaUrl); setAba('processos'); } }, [etiquetaNaUrl]);
   const [importar, setImportar] = useState(false);
-  const [novo, setNovo] = useState(() => new URLSearchParams(window.location.search).get('novo') === '1');
+  // ?novo=1 (botão Novo, Área de trabalho, Publicações com ?numero=…)
+  const [novo, setNovo] = useState<false | { numero?: string }>(false);
+  useSinalNaUrl('novo', (v, p) => { if (v === '1') setNovo({ numero: p.get('numero') || undefined }); }, ['numero']);
   const nav = useNavigate();
   const importacoes = b.config.importacoes || [];
   // Só muda quando processos ou intimações mudam
@@ -42,7 +44,7 @@ export default function Processos() {
     <>
       <Topo titulo="Processos e Casos" subtitulo="Judiciais (JEF, cível, trabalhista) e requerimentos administrativos do INSS numa base única.">
         <button className="btn" onClick={() => setImportar(true)}>Importar pela OAB</button>
-        <button className="btn primario" onClick={() => setNovo(true)}>+ Novo processo</button>
+        <button className="btn primario" onClick={() => setNovo({})}>+ Novo processo</button>
       </Topo>
       <div className="abas" role="tablist">
         <button role="tab" className={aba === 'processos' ? 'ativo' : ''} onClick={() => setAba('processos')}>
@@ -65,7 +67,7 @@ export default function Processos() {
       {aba === 'etiquetas' && <AbaEtiquetas b={b} aoFiltrar={(id) => { setEtiqueta(id); setAba('processos'); }} />}
 
       {importar && <ImportarOab aoFechar={() => setImportar(false)} />}
-      {novo && <FormProcesso numeroInicial={params.get('numero') || undefined} aoFechar={() => setNovo(false)} aoSalvar={(id) => nav(`/processos/${id}`)} />}
+      {novo && <FormProcesso numeroInicial={novo.numero} aoFechar={() => setNovo(false)} aoSalvar={(id) => nav(`/processos/${id}`)} />}
     </>
   );
 }
@@ -125,7 +127,7 @@ function ListaProcessos({ b, etiqueta, aoMudarEtiqueta }: { b: Banco; etiqueta: 
                   const { classe, contra } = partesDoAssunto(p.assunto);
                   const cliente = nomeCliente(b, p.clienteId);
                   return (
-                    <tr key={p.id} className="clicavel" onClick={() => nav(`/processos/${p.id}`)}>
+                    <tr key={p.id} className="clicavel" onClick={() => nav(`/processos/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && nav(`/processos/${p.id}`)} tabIndex={0} aria-label={`Abrir processo de ${cliente}`}>
                       <td style={{ minWidth: 320 }}>
                         {/* Só autor x réu; o limite evita que um texto grudado no nome tome a linha */}
                         <div className="proc-titulo">{cortar(cliente, 80)}{contra ? ` x ${cortar(contra, 80)}` : ''}</div>

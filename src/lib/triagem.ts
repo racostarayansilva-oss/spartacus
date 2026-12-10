@@ -60,7 +60,7 @@ export function triagemGrupoFamiliar(membros: MembroFamilia[], referencia: DataI
     const idadeAtual = idade(m.nascimento, referencia);
 
     const minima = IDADE_RURAL[m.sexo];
-    const completa = somarAnos(m.nascimento, minima);
+    const completa = somarAnos(m.nascimento, minima, 'depois');
     if (completa <= referencia) {
       r.aposentadoriaRural.push({ membro: m, idadeMinima: minima, dataQueCompleta: completa, idadeAtual, situacao: 'atingiu' });
     } else if (completa <= limiteJanela) {
@@ -75,7 +75,7 @@ export function triagemGrupoFamiliar(membros: MembroFamilia[], referencia: DataI
     }
 
     if (idadeAtual >= IDADE_BPC) {
-      r.bpcIdoso.push({ membro: m, idadeAtual, dataQueCompletou: somarAnos(m.nascimento, IDADE_BPC) });
+      r.bpcIdoso.push({ membro: m, idadeAtual, dataQueCompletou: somarAnos(m.nascimento, IDADE_BPC, 'depois') });
     }
   }
 

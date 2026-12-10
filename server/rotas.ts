@@ -134,7 +134,7 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['GET', /^publicacoes\/pagina$/, async (r) =>
     ok(await paginaComunicacoes(r.query.oab, r.query.uf, r.query.inicio, r.query.fim, Number(r.query.pagina) || 1)), 'equipe'],
   ['GET', /^publicacoes$/, async (r) => {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // data de Brasília, não UTC
     return ok(await comunicacoesPorOab(r.query.oab, r.query.uf, r.query.inicio || hoje, r.query.fim || hoje));
   }, 'equipe'],
   // Publicações de um processo no DJEN pelo número CNJ (botão da ficha do processo)

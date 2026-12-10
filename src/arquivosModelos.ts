@@ -40,7 +40,9 @@ export async function baixarArquivo(balde: Balde, caminho: string): Promise<Uint
 
 export async function apagarArquivo(balde: Balde, caminho: string): Promise<void> {
   if (!supabase) { localStorage.removeItem(LOCAL + balde + ':' + caminho); return; }
-  await supabase.storage.from(balde).remove([caminho]);
+  // O Supabase devolve o erro em vez de lançar: sem esta conferência a falha passava em silêncio
+  const { error } = await supabase.storage.from(balde).remove([caminho]);
+  if (error) throw new Error(`Não foi possível apagar o arquivo: ${error.message}`);
 }
 
 // Modelos Word (atalhos)

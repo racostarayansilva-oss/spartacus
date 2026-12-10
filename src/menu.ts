@@ -45,8 +45,8 @@ export const MENU: ItemMenu[] = [
 /** Só administradores do escritório. */
 export const SO_ADMIN = new Set(['/integracoes', '/senhas']);
 
-/** No celular a barra de baixo mostra só os mais usados; o restante fica na Área de trabalho. */
-export const MENU_MOVEL = ['/', '/processos', '/tarefas', '/agenda', '/clientes', '/controladoria'];
+/** No celular a barra de baixo mostra só os mais usados; o restante abre no botão "Mais" (a lateral inteira). */
+export const MENU_MOVEL = ['/', '/clientes', '/processos', '/tarefas', '/agenda'];
 
 /** Páginas que fazem parte de outro módulo: desligar o módulo pai também as desliga. */
 const MODULO_PAI: Record<string, string> = { '/audiencias': '/tarefas', '/pericias': '/tarefas', '/fluxos': '/tarefas', '/repositorio': '/tarefas', '/conferencia-cnis': '/tarefas' };
