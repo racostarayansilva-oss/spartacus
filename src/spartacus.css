@@ -40,7 +40,7 @@
 .busca-global:focus-within { border-color: var(--primario); box-shadow: 0 0 0 1px var(--primario); }
 .busca-global input:focus-visible { outline: none; }
 .busca-global input { border: 0; background: none; box-shadow: none !important; padding: 8px 0; min-height: 38px; flex: 1; min-width: 0; width: 100%; color: var(--texto); }
-.busca-atalho { font-family: var(--fonte-texto); font-size: 12px; background: var(--superficie-3); border-radius: 6px; padding: 1px 7px; color: var(--texto-2); }
+.busca-atalho { font-family: var(--fonte-texto); font-size: 12px; background: var(--superficie-3); border-radius: var(--raio-sm); padding: 1px 7px; color: var(--texto-2); }
 @media (max-width: 560px) { .busca-atalho { display: none; } }
 
 /* Painéis suspensos: vidro fosco com fio fino, sem sombra */
@@ -618,8 +618,8 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .placar-gestao li:last-child { border-bottom: 0; }
 .pg-pos { grid-area: pos; font-weight: 700; color: var(--texto-3); }
 .pg-nome { grid-area: nome; font-weight: 600; color: var(--texto-forte); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.pg-barra { grid-area: barra; height: 6px; background: var(--superficie-3); border-radius: 3px; overflow: hidden; }
-.pg-barra i { display: block; height: 100%; background: var(--primario); border-radius: 0 3px 3px 0; }
+.pg-barra { grid-area: barra; height: 6px; background: var(--superficie-3); border-radius: var(--raio-pilula); overflow: hidden; }
+.pg-barra i { display: block; height: 100%; background: var(--primario); border-radius: var(--raio-pilula); }
 .pg-num { grid-area: num; text-align: right; font-size: 13px; color: var(--texto-2); }
 .pg-num b { color: var(--texto-forte); font-size: 15px; }
 .pg-meta { grid-area: meta; font-size: 12px; color: var(--texto-3); }
@@ -631,7 +631,7 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .agente-cartao { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "ic nome" "ic area"; align-items: center; gap: 0 10px; padding: 12px 14px; text-align: left; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-lg); color: inherit; font: inherit; cursor: pointer; }
 .agente-cartao:hover { border-color: var(--texto-3); }
 .agente-cartao.ativo { border-color: var(--primario); background: var(--primario-suave); }
-.agente-icone { grid-area: ic; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--superficie-3); color: var(--primario); }
+.agente-icone { grid-area: ic; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--raio-sm); background: var(--superficie-3); color: var(--primario); }
 .agente-nome { grid-area: nome; font-weight: 700; color: var(--texto-forte); }
 .agente-area { grid-area: area; font-size: 12px; color: var(--texto-2); }
 .agente-chat { display: flex; flex-direction: column; gap: 14px; }

@@ -16,7 +16,8 @@ function resumo(r: Rotina, e: Execucao): string {
   const s = e.resumo || {};
   if (s.aviso) return String(s.aviso);
   const partes = r === 'djen'
-    ? [`${s.intimacoesNovas ?? 0} intimação(ões) nova(s)`, s.processosNovos ? `${s.processosNovos} processo(s) cadastrado(s)` : '']
+    ? [`${s.intimacoesNovas ?? 0} intimação(ões) nova(s)`, s.processosNovos ? `${s.processosNovos} processo(s) cadastrado(s)` : '',
+      s.oabsComFalha ? `sem resposta do DJEN para a OAB ${s.oabsComFalha}` : '', s.oabsIncompletas ? `importação parcial: ${s.oabsIncompletas}; confira em Publicações` : '']
     : r === 'publicacoes'
       ? [`${s.comPublicacaoNova ?? 0} com publicação nova`, `${s.atualizados ?? 0} de ${s.consultados ?? 0} processo(s) conferido(s)`, s.restantes ? `${s.restantes} ficam para a próxima noite` : '', s.falhas ? `${s.falhas} sem resposta do DJEN` : '']
       : [`${s.comAndamentoNovo ?? 0} com andamento novo`, `${s.encontrados ?? 0} de ${s.consultados ?? 0} encontrados no DataJud`, s.falhas ? `${s.falhas} sem resposta do CNJ` : ''];

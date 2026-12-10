@@ -2,7 +2,7 @@
 // API pública e gratuita, consulta por OAB. Limite: 20 consultas por minuto.
 // É a base da Caixa de intimações e da importação de processos pela OAB.
 
-import { ErroApi, buscarJson } from '../http.js';
+import { ErroApi, buscarJson, esperar } from '../http.js';
 
 export interface Comunicacao {
   id: string;
@@ -79,6 +79,36 @@ export async function comunicacoesPorProcesso(numero: string): Promise<Comunicac
   const todas = [...primeira.itens];
   for (let n = 2; n <= Math.min(3, Math.ceil(primeira.total / 100)); n++) todas.push(...(await pagina(n)).itens);
   return todas;
+}
+
+/**
+ * Monitor: todas as comunicações do período, página por página, respeitando o limite do DJEN (20 consultas por minuto).
+ * Antes parava em 5 páginas (500 itens) sem avisar e o resto nunca era importado. Agora vai até `maxPaginas`
+ * (3.000 itens por padrão), espera e tenta de novo uma vez quando o DJEN responde 429, e avisa se ainda assim cortou.
+ */
+export async function todasComunicacoesPorOab(
+  oab: string, uf: string, inicio: string, fim: string,
+  { maxPaginas = 30, pausaMs = 3200, esperaLimiteMs = 61_000 } = {},
+): Promise<{ itens: Comunicacao[]; total: number; truncado: boolean }> {
+  const pagina = async (n: number) => {
+    try {
+      return await paginaComunicacoes(oab, uf, inicio, fim, n);
+    } catch (e: any) {
+      if (e?.status !== 429) throw e;
+      await esperar(esperaLimiteMs);
+      return paginaComunicacoes(oab, uf, inicio, fim, n);
+    }
+  };
+  const primeira = await pagina(1);
+  const itens = [...primeira.itens];
+  const paginas = Math.ceil(primeira.total / 100);
+  for (let n = 2; n <= Math.min(maxPaginas, paginas); n++) {
+    await esperar(pausaMs);
+    const p = await pagina(n);
+    itens.push(...p.itens);
+    if (p.itens.length < 100) break;
+  }
+  return { itens, total: primeira.total, truncado: paginas > maxPaginas };
 }
 
 /** Todas as comunicações de um período curto (usado pela Controladoria; até 5 páginas). */

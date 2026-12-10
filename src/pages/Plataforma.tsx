@@ -125,7 +125,7 @@ function FichaEscritorio({ e, uso, aoMudar }: { e: EscritorioPlataforma; uso?: U
     <div className="plat-ficha">
       <div className="cartao">
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <img src={e.marca?.logo || '/logo.png'} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: 'contain', background: 'var(--superficie-2)' }} />
+          <img src={e.marca?.logo || '/logo.png'} alt="" width={44} height={44} style={{ borderRadius: 'var(--raio-md)', objectFit: 'contain', background: 'var(--superficie-2)' }} />
           <div style={{ flex: 1, minWidth: 200 }}>
             <h2 style={{ margin: 0 }}>{e.nome}</h2>
             <a href={url} target="_blank" rel="noreferrer" className="mono">{url.replace(/^https?:\/\//, '')}</a>
