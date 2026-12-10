@@ -266,7 +266,9 @@ function FaixaCobranca({ escritorio, administrador }: { escritorio: EscritorioPu
   const fatura = administrador ? escritorio.cobranca?.fatura : null;
   return (
     <div className={`faixa-cobranca${escritorio.somente_leitura ? ' bloqueio' : ''}`} role="status">
-      {escritorio.somente_leitura
+      {escritorio.somente_leitura && escritorio.cobranca?.canceladaEm
+        ? <span><b>Assinatura cancelada.</b> Os dados continuam disponíveis para consulta e exportação, mas não é possível gravar. {administrador ? 'Para voltar a usar, fale com a equipe Spartacus.' : 'Avise o administrador do escritório.'}</span>
+        : escritorio.somente_leitura
         ? <span><b>Modo só leitura.</b> A mensalidade está em atraso: os dados continuam disponíveis para consulta e exportação, mas não é possível gravar até a confirmação do pagamento.</span>
         : <span><b>Mensalidade em atraso{dias ? ` há ${dias} dia${dias === 1 ? '' : 's'}` : ''}.</b> {administrador ? `Pague a fatura para evitar o modo só leitura (a partir do ${DIA_SOMENTE_LEITURA}º dia).` : 'Avise o administrador do escritório.'}</span>}
       {fatura && <a className="btn pequeno primario" href={fatura} target="_blank" rel="noreferrer">Pagar a fatura</a>}

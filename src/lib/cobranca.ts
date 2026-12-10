@@ -10,6 +10,8 @@ export interface CobrancaEscritorio {
   fatura?: string | null;
   /** Marcos de aviso já enviados (dias de atraso) */
   avisos?: number[];
+  /** Assinatura cancelada no Asaas (o escritório fica só leitura até contratar de novo) */
+  canceladaEm?: DataISO | null;
 }
 
 /** Dias de atraso em que os administradores recebem aviso. */

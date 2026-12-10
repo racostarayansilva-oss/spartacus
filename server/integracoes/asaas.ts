@@ -141,6 +141,7 @@ function tokenConfere(recebido: string): boolean {
 const PAGO = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
 const ATRASO = new Set(['PAYMENT_OVERDUE']);
 const CANCELA = new Set(['PAYMENT_REFUNDED', 'PAYMENT_DELETED', 'SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED']);
+const FIM_ASSINATURA = new Set(['SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED']);
 
 /** Avisos do Asaas. Sempre responde rápido: erro aqui faz o Asaas pausar a fila de avisos. */
 export async function webhookAsaas(token: string, corpo: any): Promise<{ recebido: true; acao?: string }> {
@@ -166,6 +167,20 @@ export async function webhookAsaas(token: string, corpo: any): Promise<{ recebid
       const vencimento = /^\d{4}-\d{2}-\d{2}$/.test(String(corpo?.payment?.dueDate || '')) ? corpo.payment.dueDate : hojeBrasil();
       await rest(`escritorios?id=eq.${c.escritorio_id}`, {
         method: 'PATCH', body: JSON.stringify({ cobranca: { atrasoDesde: vencimento, fatura: corpo?.payment?.invoiceUrl || null, avisos: [] } }),
+      });
+    }
+  }
+  // Cancelamento e estorno também tiram o acesso (antes só a contratação mudava e o escritório seguia ativo).
+  // Assinatura encerrada: só leitura na hora (os dados continuam disponíveis para consulta e exportação).
+  // Estorno: começa a régua de atraso (avisos e só leitura no 11º dia), porque pode ser devolução de cobrança duplicada.
+  // Cobrança apagada (PAYMENT_DELETED) só é registrada: costuma ser reemissão. Pagar de novo libera tudo em contratacao_ativar.
+  if (c.escritorio_id && (FIM_ASSINATURA.has(evento) || evento === 'PAYMENT_REFUNDED')) {
+    const [e] = (await rest(`escritorios?select=cobranca&id=eq.${c.escritorio_id}`)) || [];
+    if (e) {
+      const cobranca = { avisos: [], ...(e.cobranca || {}), atrasoDesde: e.cobranca?.atrasoDesde || hojeBrasil() };
+      await rest(`escritorios?id=eq.${c.escritorio_id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(FIM_ASSINATURA.has(evento) ? { cobranca: { ...cobranca, canceladaEm: hojeBrasil() }, somente_leitura: true } : { cobranca }),
       });
     }
   }

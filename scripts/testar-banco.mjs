@@ -10,7 +10,8 @@ const ok = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCode =
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+  -- email_confirmed_at já preenchido por padrão = Supabase com confirmação de e-mail desligada
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}', email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
@@ -235,5 +236,29 @@ ok((await como(B, `select count(*)::int n from agenda_links`)).rows[0].n === 0, 
 erro = '';
 try { await como(B, `insert into agenda_links (escritorio_id, auth_id) values ($1, $2)`, [e1, A]); } catch (e) { erro = e.message; }
 ok(/row-level/i.test(erro), 'não cria link em nome de outra pessoa');
+
+// Brecha entre escritórios: o administrador de A não cria um login que entra em B
+const esp = (await como(PLAT, `select plataforma_criar_escritorio('espiao', 'Espião', '{}', 'gladiador', 'chefe@espiao.com', 'Chefe', '[]') id`)).rows[0].id;
+await db.exec(`insert into acessos_autorizados (escritorio_id, email, nome, papel, criado_em) values ('${esp}', 'vitima@x.com', 'V', 'equipe', now() - interval '1 day')`);
+await db.exec(`insert into acessos_autorizados (escritorio_id, email, nome, papel) values ('${e2}', 'vitima@x.com', 'Vítima', 'advogado')`);
+const V = '00000000-0000-0000-0000-0000000000d1';
+// conta criada pelo administrador do Espião (server/contas.ts grava o escritório em app_metadata)
+await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values ('${V}', 'vitima@x.com', '{"escritorio_id":"${esp}"}')`);
+const pv = (await db.query(`select escritorio_id, papel from perfis where auth_id = $1`, [V])).rows[0];
+ok(pv.escritorio_id === esp && pv.papel === 'equipe', 'conta criada pelo administrador fica só no escritório dele (não pega a autorização de outro)');
+
+// Cadastro próprio com confirmação de e-mail ligada: só entra no escritório depois de confirmar
+await db.exec(`insert into acessos_autorizados (escritorio_id, email, nome, papel) values ('${e2}', 'nova@souza.com', 'Nova', 'equipe')`);
+const N = '00000000-0000-0000-0000-0000000000d2';
+await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ('${N}', 'nova@souza.com', null)`);
+ok((await db.query(`select escritorio_id from perfis where auth_id = $1`, [N])).rows[0].escritorio_id === null, 'cadastro sem e-mail confirmado fica pendente');
+await db.exec(`update auth.users set email_confirmed_at = now() where id = '${N}'`);
+const pn = (await db.query(`select escritorio_id, papel from perfis where auth_id = $1`, [N])).rows[0];
+ok(pn.escritorio_id === e2 && pn.papel === 'equipe', 'ao confirmar o e-mail, entra no escritório que autorizou');
+
+// Cliente e bloqueado não leem o cadastro do escritório (WhatsApp, fatura, domínios)
+await db.exec(`update perfis set papel = 'cliente' where auth_id = '${N}'`);
+ok((await como(N, `select * from escritorios`)).rows.length === 0, 'cliente não lê o cadastro do escritório');
+ok((await como(B, `select * from escritorios`)).rows.length === 1, 'equipe continua lendo o próprio escritório');
 
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');
