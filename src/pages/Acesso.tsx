@@ -86,13 +86,18 @@ export function Login() {
     }
   };
 
+  const [recuperando, setRecuperando] = useState(false);
   const esqueci = async () => {
+    if (recuperando) return;
     if (!email.trim()) return setMsg({ tipo: 'erro', texto: 'Digite seu e-mail acima e clique de novo em “Esqueci minha senha”.' });
+    setRecuperando(true);
     try {
       await enviarRecuperacao(email.trim());
       setMsg({ tipo: 'aviso', texto: `Enviamos para ${email.trim()} um link para criar uma nova senha. Confira também a caixa de spam.` });
     } catch (er: any) {
       setMsg({ tipo: 'erro', texto: er.message });
+    } finally {
+      setRecuperando(false);
     }
   };
 
@@ -104,7 +109,7 @@ export function Login() {
         {msg && <div className={msg.tipo} role={msg.tipo === 'erro' ? 'alert' : 'status'}>{msg.texto}</div>}
         <button className="pub-btn pub-btn-primario" type="submit" disabled={enviando}>{enviando ? (primeiro ? 'Criando…' : 'Entrando…') : (primeiro ? 'Criar senha e entrar' : 'Entrar')}</button>
         <div className="acesso-links">
-          {!primeiro && <button className="acesso-link" type="button" onClick={esqueci}>Esqueci minha senha</button>}
+          {!primeiro && <button className="acesso-link" type="button" onClick={esqueci} disabled={recuperando}>{recuperando ? 'Enviando…' : 'Esqueci minha senha'}</button>}
           <button className="acesso-link" type="button" onClick={() => { setPrimeiro(!primeiro); setMsg(null); }}>
             {primeiro ? 'Já tenho senha' : 'Primeiro acesso? Criar senha'}
           </button>

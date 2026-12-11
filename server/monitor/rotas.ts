@@ -29,7 +29,7 @@ export async function atenderMonitor(metodo: string, caminho: string, autorizaca
       if (rotina === 'datajud' && !dataJudLigado()) throw new ErroApi(503, 'DataJud desligado: os termos do CNJ não permitem uso comercial.');
       if (!sessao?.escritorioId) throw new ErroApi(400, 'Login sem escritório.');
       if (estaRodando(rotina, sessao.escritorioId)) return ok({ iniciado: false, mensagem: 'Já está rodando.' });
-      void executar(rotina, 'manual', sessao.escritorioId);
+      executar(rotina, 'manual', sessao.escritorioId).catch((e) => console.error(`[monitor] ${rotina} manual:`, String(e?.message || e).slice(0, 200)));
       return ok({ iniciado: true });
     }
     return { status: 404, body: { erro: 'Rota do monitor não encontrada.' } };

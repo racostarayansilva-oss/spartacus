@@ -54,7 +54,8 @@ export async function criarConta(sessao: Sessao | null, p: PedidoConta): Promise
   const r2 = await fetch(`${cfg.url}/auth/v1/admin/users`, {
     method: 'POST',
     headers: cabecalhosSecretos(),
-    body: JSON.stringify({ email, password: senha, email_confirm: true, user_metadata: { nome, trocar_senha: true } }),
+    // app_metadata.escritorio_id: o banco (novo_perfil) liga o login só à autorização deste escritório
+    body: JSON.stringify({ email, password: senha, email_confirm: true, user_metadata: { nome, trocar_senha: true }, app_metadata: { escritorio_id: sessao.escritorioId } }),
   });
   if (r2.ok) return { liberado: true, loginCriado: true, jaTinhaLogin: false };
   const msg = await mensagemDe(r2);

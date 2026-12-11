@@ -115,7 +115,7 @@ export function analiseIdade(c: Pick<Cliente, 'nascimento' | 'sexo' | 'beneficio
   const minima = idadeMinima(c.beneficio, c.sexo);
   if (minima === null) return { idade: atual, situacao: 'sem-requisito', texto: `${atual} anos de idade.` };
   if (minima === 'sem-sexo') return { idade: atual, situacao: 'sem-sexo', texto: `${atual} anos de idade. Informe o sexo para calcular a idade mínima.` };
-  const completaEm = somarAnos(c.nascimento, minima);
+  const completaEm = somarAnos(c.nascimento, minima, 'depois');
   if (completaEm <= referencia) {
     return { idade: atual, situacao: 'atingiu', idadeMinima: minima, completaEm, texto: `${atual} anos de idade: já tem a idade mínima de ${minima} anos desde ${formatar(completaEm)}.` };
   }

@@ -248,7 +248,8 @@ export function compromissoDoEmailInss(
 ): Compromisso | null {
   if (!leitura.inss || !o.responsavelId) return null;
   const quem = o.nomeCliente || 'cliente';
-  const recebido = String(e.recebidoEm).slice(0, 10);
+  // recebidoEm é um instante em UTC: depois das 21h de Brasília o slice daria o dia seguinte
+  const recebido = diaEmBrasilia(e.recebidoEm);
   const proto = leitura.protocolo ? ` (protocolo ${leitura.protocolo})` : '';
   if (leitura.prazoDias) {
     const fatal = prazoCorrido(recebido, leitura.prazoDias, o.opcoes).fatal;
@@ -518,6 +519,14 @@ ${sec.map(([t, l]) => `<h3 style="font-weight:600;margin:20px 0 6px">${h(t)}</h3
   return { assunto, texto, html };
 }
 
+/** Dia (AAAA-MM-DD) de um instante no fuso de Brasília. */
+function diaEmBrasilia(instante: string | number | Date): DataISO {
+  if (typeof instante === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(instante)) return instante; // já é um dia
+  const d = new Date(instante);
+  if (Number.isNaN(d.getTime())) return String(instante).slice(0, 10);
+  return d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+}
+
 // ---------- A18: oportunidades na própria base ----------
 
 export interface Oportunidade { clienteId: string; nome: string; motivo: string; data: DataISO; jaPode: boolean }
@@ -539,13 +548,13 @@ export function oportunidades(
     const mulher = c.sexo === 'F';
     const regras: [string, number, boolean][] = [
       ['65 anos: BPC/LOAS idoso (confira a renda por pessoa da família)', 65, !c.beneficio || c.beneficio === 'bpc_idoso' || c.beneficio === 'outro'],
-      [`${mulher ? 55 : 60} anos: aposentadoria por idade rural (confira os 15 anos de atividade rural)`, mulher ? 55 : 60, c.beneficio === 'aposentadoria_rural' || c.beneficio === 'aposentadoria_hibrida'],
+      [`${mulher ? 55 : 60} anos: aposentadoria por idade rural (confira os 15 anos de atividade rural)`, mulher ? 55 : 60, c.beneficio === 'aposentadoria_rural'], // híbrida segue a idade urbana (Lei 8.213 art. 48 §3)
       [`${mulher ? 62 : 65} anos: aposentadoria por idade urbana (confira a carência)`, mulher ? 62 : 65, c.beneficio === 'aposentadoria_urbana' || c.beneficio === 'aposentadoria_hibrida'],
     ];
     if (!c.sexo) regras.splice(1, 2);
     for (const [motivo, anos, aplica] of regras) {
       if (!aplica) continue;
-      const data = somarAnos(c.nascimento, anos);
+      const data = somarAnos(c.nascimento, anos, 'depois');
       const jaPode = idade(c.nascimento, hoje) >= anos;
       if (data > limite) continue;
       if (jaPode && comProcesso.has(c.id)) continue;

@@ -128,7 +128,9 @@ create policy plat_ler on plataforma_admins for select to authenticated using (a
 drop policy if exists esc_plataforma on escritorios;
 create policy esc_plataforma on escritorios for all to authenticated using (eh_plataforma()) with check (eh_plataforma());
 drop policy if exists esc_ler on escritorios;
-create policy esc_ler on escritorios for select to authenticated using (id = meu_escritorio());
+-- Só equipe e administradores leem o cadastro (WhatsApp, fatura, domínios, implantação). Cliente, pendente e
+-- bloqueado não; a marca para a tela de login sai de marca_publica().
+create policy esc_ler on escritorios for select to authenticated using (id = meu_escritorio() and eh_equipe());
 
 create or replace function public.alterar_marca(p_marca jsonb) returns void
 language plpgsql security definer set search_path = public as $$
@@ -176,11 +178,24 @@ create policy acessos_advogado on acessos_autorizados for all to authenticated
 
 -- Cria o perfil quando um login é criado no Supabase Auth. Sem autorização prévia a pessoa fica
 -- "pendente" e sem escritório (nunca vira administradora sozinha).
+--
+-- Segurança entre escritórios:
+-- * Conta criada pelo administrador (server/contas.ts) leva o escritório em app_metadata (só a chave secreta
+--   grava app_metadata): liga apenas a autorização DAQUELE escritório. Antes valia a autorização mais recente
+--   do e-mail em qualquer escritório, e o administrador de A podia criar um login que entrava em B.
+-- * Cadastro feito pela própria pessoa ("Primeiro acesso"): só liga depois de o e-mail estar confirmado
+--   (ligar_perfil_confirmado, abaixo). Com a confirmação desligada no Supabase o e-mail já nasce confirmado.
 create or replace function public.novo_perfil() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare a acessos_autorizados;
+declare
+  a acessos_autorizados;
+  v_esc uuid := nullif(new.raw_app_meta_data->>'escritorio_id', '')::uuid;
 begin
-  select * into a from acessos_autorizados where email = lower(new.email) order by criado_em desc limit 1;
+  if v_esc is not null then
+    select * into a from acessos_autorizados where email = lower(new.email) and escritorio_id = v_esc;
+  elsif new.email_confirmed_at is not null then
+    select * into a from acessos_autorizados where email = lower(new.email) order by criado_em desc limit 1;
+  end if;
   insert into perfis (auth_id, escritorio_id, email, nome, papel)
   values (
     new.id, a.escritorio_id, new.email,
@@ -193,6 +208,22 @@ end $$;
 drop trigger if exists ao_criar_usuario on auth.users;
 create trigger ao_criar_usuario after insert on auth.users
   for each row execute function public.novo_perfil();
+
+-- E-mail confirmado depois do cadastro: liga o perfil pendente à autorização (a mais recente do e-mail).
+create or replace function public.ligar_perfil_confirmado() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a acessos_autorizados;
+begin
+  if old.email_confirmed_at is not null or new.email_confirmed_at is null then return new; end if;
+  select * into a from acessos_autorizados where email = lower(new.email) order by criado_em desc limit 1;
+  if a.escritorio_id is null then return new; end if;
+  update perfis set escritorio_id = a.escritorio_id, nome = coalesce(nullif(a.nome, ''), nome), papel = a.papel
+  where auth_id = new.id and escritorio_id is null and papel = 'pendente';
+  return new;
+end $$;
+drop trigger if exists ao_confirmar_email on auth.users;
+create trigger ao_confirmar_email after update of email_confirmed_at on auth.users
+  for each row execute function public.ligar_perfil_confirmado();
 
 -- Autorização feita depois de o login já existir: liga o perfil na hora.
 create or replace function public.aplicar_acesso() returns trigger
@@ -215,14 +246,15 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.conferir_limite_usuarios(p_esc uuid, p_email text) returns void
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 declare
   v_plano text;
   v_limite int;
   v_em_uso int;
 begin
   if p_esc is null then return; end if;
-  select plano into v_plano from escritorios where id = p_esc;
+  -- Trava o escritório: dois convites ao mesmo tempo não passam juntos do limite do plano
+  select plano into v_plano from escritorios where id = p_esc for update;
   v_limite := limite_usuarios(v_plano);
   if v_limite is null then return; end if;
   -- Quem já conta (mudança de papel, novo convite do mesmo e-mail) não ocupa vaga nova.

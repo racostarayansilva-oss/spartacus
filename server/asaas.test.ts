@@ -95,4 +95,26 @@ describe('Contratação pelo site (Asaas)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
     expect(await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_RECEIVED', payment: { subscription: 'sub_x' } })).toEqual({ recebido: true });
   });
+
+  it('webhook: assinatura cancelada põe o escritório em só leitura; estorno começa a régua de atraso', async () => {
+    Object.assign(process.env, { ASAAS_WEBHOOK_TOKEN: 'token-do-webhook-123456', SUPABASE_URL: 'https://banco.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_x' });
+    const chamadas: { url: string; corpo: any }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
+      chamadas.push({ url, corpo: init.body ? JSON.parse(init.body) : undefined });
+      if (url.includes('contratacoes?select')) return new Response(JSON.stringify([{ id: 'c1', situacao: 'ativa', eventos: [], escritorio_id: 'e1' }]), { status: 200 });
+      if (url.includes('escritorios?select=cobranca')) return new Response(JSON.stringify([{ cobranca: {} }]), { status: 200 });
+      return new Response(null, { status: 204 });
+    }));
+    const escritorio = () => chamadas.find((c) => c.url.endsWith('escritorios?id=eq.e1'))?.corpo;
+    expect((await webhookAsaas('token-do-webhook-123456', { event: 'SUBSCRIPTION_DELETED', subscription: { id: 'sub_1' } })).acao).toBe('cancelada');
+    expect(escritorio()).toMatchObject({ somente_leitura: true, cobranca: { atrasoDesde: expect.any(String), canceladaEm: expect.any(String) } });
+    chamadas.length = 0;
+    await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_REFUNDED', payment: { id: 'pay_9', subscription: 'sub_1' } });
+    expect(escritorio()).toMatchObject({ cobranca: { atrasoDesde: expect.any(String) } });
+    expect(escritorio().somente_leitura).toBeUndefined();
+    // Cobrança apagada (reemissão) não mexe no escritório
+    chamadas.length = 0;
+    await webhookAsaas('token-do-webhook-123456', { event: 'PAYMENT_DELETED', payment: { id: 'pay_8', subscription: 'sub_1' } });
+    expect(escritorio()).toBeUndefined();
+  });
 });

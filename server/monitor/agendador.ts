@@ -29,7 +29,8 @@ function verificar() {
     feitas.add(chave);
     void executar(rotina, 'agenda');
   }
-  if (feitas.size > 200) feitas.clear();
+  // Limpa as chaves de outros dias (limpar tudo apagaria a da hora atual e a rotina rodaria de novo)
+  for (const k of feitas) if (!k.includes(`:${dia}:`)) feitas.delete(k);
 }
 
 export function iniciarMonitor() {

@@ -9,8 +9,8 @@ import { lancarIntimacaoAutomatica } from '../../src/lib/automacoes.js';
 import { aliasDataJud, cnjValido, parseCnj } from '../../src/lib/cnj.js';
 import { somarDias } from '../../src/lib/datas.js';
 import { aplicarComunicacoes, aplicarDataJud, aplicarPublicacoesDoProcesso, Aviso, destinatarios, notificacaoDoAviso, RELEVANTE } from '../../src/lib/monitor.js';
-import { comunicacoesPorOab, comunicacoesPorProcesso, Comunicacao } from '../integracoes/djen.js';
-import { processosEmLote } from '../integracoes/datajud.js';
+import { comunicacoesPorProcesso, Comunicacao, todasComunicacoesPorOab } from '../integracoes/djen.js';
+import { processosEmLote, type ProcessoDataJud } from '../integracoes/datajud.js';
 import { env, esperar } from '../http.js';
 import {
   administradores, escritorio, EscritorioMonitor, escritoriosAtivos, gravarColecao, gravarEstado, lerColecao, lerConfig, lerIds,
@@ -57,10 +57,24 @@ export async function rodarDjen(esc: EscritorioMonitor, diasAtras = 2): Promise<
   const fim = hojeBrasil();
   const inicio = somarDias(fim, -diasAtras);
   const comunicacoes: Comunicacao[] = [];
+  // Uma OAB que falha (429, tempo esgotado) não pode descartar o que as outras já trouxeram
+  const falhas: string[] = [], cortadas: string[] = [];
+  let primeiroErro: unknown;
   for (const o of oabs) {
-    comunicacoes.push(...(await comunicacoesPorOab(o.numero, o.uf, inicio, fim)));
+    try {
+      const r = await todasComunicacoesPorOab(o.numero, o.uf, inicio, fim);
+      comunicacoes.push(...r.itens);
+      if (r.truncado) {
+        cortadas.push(`${o.numero}/${o.uf} (${r.itens.length} de ${r.total})`);
+        console.warn(`[monitor] DJEN ${esc.id} OAB ${o.numero}/${o.uf}: ${r.total} comunicações, importadas ${r.itens.length}`);
+      }
+    } catch (e) {
+      falhas.push(`${o.numero}/${o.uf}`);
+      primeiroErro ??= e;
+    }
     await esperar(3500); // o DJEN aceita 20 consultas por minuto
   }
+  if (falhas.length === oabs.length) throw primeiroErro;
   const [processos, clientes, intimacoesIds] = await Promise.all([
     lerColecao<Processo>('processos', esc.id), lerColecao<Cliente>('clientes', esc.id), lerIds('intimacoes', esc.id),
   ]);
@@ -75,6 +89,8 @@ export async function rodarDjen(esc: EscritorioMonitor, diasAtras = 2): Promise<
   return {
     periodo: `${dataBr(inicio)} a ${dataBr(fim)}`, comunicacoes: comunicacoes.length, intimacoesNovas: r.intimacoes.length,
     processosNovos: r.processosNovos.length, clientesNovos: r.clientesNovos.length, prazosAutomaticos: auto.prazos, ...aviso,
+    ...(falhas.length ? { oabsComFalha: falhas.join(', ') } : {}),
+    ...(cortadas.length ? { oabsIncompletas: cortadas.join(', ') } : {}),
   };
 }
 
@@ -153,10 +169,34 @@ export async function rodarDataJud(esc: EscritorioMonitor): Promise<Resumo> {
     const alias = aliasDataJud(p.numero);
     if (alias) porTribunal.set(alias, [...(porTribunal.get(alias) || []), p]);
   }
-  const agora = new Date().toISOString();
-  const alterados: Processo[] = [];
   const avisos: Aviso[] = [];
-  let consultados = 0, encontrados = 0, falhas = 0;
+  let consultados = 0, encontrados = 0, falhas = 0, atualizados = 0;
+  // A rotina leva de minutos a horas (lotes e esperas). Gravar a cópia lida no início apagaria o que a equipe
+  // editou nesse meio-tempo (responsável, observações, fase). Por isso guarda só a resposta do DataJud e,
+  // de 200 em 200, aplica sobre a versão mais recente do processo, como a rotina de publicações.
+  let pendentes = new Map<string, ProcessoDataJud>();
+  const gravar = async () => {
+    if (!pendentes.size) return;
+    const atuais = new Map((await lerColecao<Processo>('processos', esc.id)).map((p) => [p.id, p]));
+    const agora = new Date().toISOString();
+    const alterados: Processo[] = [];
+    for (const [id, r] of pendentes) {
+      const p = atuais.get(id);
+      if (!p) continue; // apagado durante a rotina
+      const res = aplicarDataJud(p, r, agora);
+      if (res.mudou) alterados.push(res.processo);
+      if (!res.novos.length) continue;
+      const ultimos = res.novos.slice(0, 3).map((m) => `${dataBr(m.data)} ${m.nome}${m.complemento ? ` (${m.complemento})` : ''}`);
+      avisos.push({
+        processoId: p.id, relevante: res.novos.some((m) => RELEVANTE.test(m.nome)),
+        titulo: `Andamento: ${nomes.get(p.clienteId) || p.numero}`,
+        texto: ultimos.join('; ') + (res.novos.length > 3 ? ` e mais ${res.novos.length - 3}` : ''),
+      });
+    }
+    await gravarColecao('processos', esc.id, alterados);
+    atualizados += alterados.length;
+    pendentes = new Map();
+  };
   for (const [alias, lista] of porTribunal) {
     for (let i = 0; i < lista.length; i += 50) {
       const lote = lista.slice(i, i + 50);
@@ -167,22 +207,15 @@ export async function rodarDataJud(esc: EscritorioMonitor): Promise<Resumo> {
         const r = mapa.get(parseCnj(p.numero)!.digitos);
         if (!r) continue;
         encontrados++;
-        const res = aplicarDataJud(p, r, agora);
-        if (res.mudou) alterados.push(res.processo);
-        if (!res.novos.length) continue;
-        const ultimos = res.novos.slice(0, 3).map((m) => `${dataBr(m.data)} ${m.nome}${m.complemento ? ` (${m.complemento})` : ''}`);
-        avisos.push({
-          processoId: p.id, relevante: res.novos.some((m) => RELEVANTE.test(m.nome)),
-          titulo: `Andamento: ${nomes.get(p.clienteId) || p.numero}`,
-          texto: ultimos.join('; ') + (res.novos.length > 3 ? ` e mais ${res.novos.length - 3}` : ''),
-        });
+        pendentes.set(p.id, r);
       }
+      if (pendentes.size >= 200) await gravar();
       await esperar(2000);
     }
   }
-  await gravarColecao('processos', esc.id, alterados);
+  await gravar();
   const aviso = await avisar(esc, avisos, new Map(processos.map((p) => [p.id, p])), `${avisos.length} processo(s) com andamento novo`);
-  return { consultados, encontrados, naoIndexados: consultados - encontrados - falhas, falhas, atualizados: alterados.length, comAndamentoNovo: avisos.length, ...aviso };
+  return { consultados, encontrados, naoIndexados: consultados - encontrados - falhas, falhas, atualizados, comAndamentoNovo: avisos.length, ...aviso };
 }
 
 const rodando = new Set<string>();
@@ -216,8 +249,13 @@ const filaGeral = new Set<Rotina>();
  */
 export async function executar(rotina: Rotina, origem: 'agenda' | 'manual', eid?: string): Promise<void> {
   if (eid) {
-    const esc = await escritorio(eid);
-    if (esc) await executarNoEscritorio(rotina, esc, origem);
+    // Sem try/catch aqui, uma falha do Supabase viraria rejeição não tratada e derrubaria o servidor
+    try {
+      const esc = await escritorio(eid);
+      if (esc) await executarNoEscritorio(rotina, esc, origem);
+    } catch (e: any) {
+      console.error(`[monitor] ${rotina} (${eid}):`, String(e?.message || e).slice(0, 200));
+    }
     return;
   }
   if (filaGeral.has(rotina)) return;

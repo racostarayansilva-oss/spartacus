@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { aplicarMigracoes, migracoesPendentes } from './migracoes';
 import { NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import Inicio from './pages/Inicio';
@@ -104,10 +104,22 @@ function Aplicativo() {
   const secoes = [...new Set(menu.map((m) => m[3]))] as Secao[];
   const liberada = rotaLiberada(pathname, desligados);
 
+  // Celular: a lateral vira um painel aberto pelo botão "Mais" da barra de baixo
+  const [menuAberto, setMenuAberto] = useState(false);
+  useEffect(() => { setMenuAberto(false); }, [pathname]);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [menuAberto]);
+
   return (
     <div className="app">
       <Cavalgada />
-      <aside className="lateral">
+      {menuAberto && <div className="lateral-fundo" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
+      <aside className={`lateral${menuAberto ? ' aberta' : ''}`} id="menu-lateral">
+        <button className="lateral-fechar icone-btn" onClick={() => setMenuAberto(false)} aria-label="Fechar menu"><Icone nome="fechar" /></button>
         <NavLink to="/" className="marca">
           {!marca.logo && !escritorio ? <LogoSpartacus tamanho={17} subtitulo={false} /> : (
             <>
@@ -237,6 +249,10 @@ function Aplicativo() {
             {rotulo.split(' ')[0]}
           </NavLink>
         ))}
+        <button className={`barra-mais${menuAberto ? ' ativo' : ''}`} onClick={() => setMenuAberto((v) => !v)} aria-expanded={menuAberto} aria-controls="menu-lateral">
+          <Icone nome="pontos" />
+          Mais
+        </button>
       </nav>
     </div>
   );
@@ -250,7 +266,9 @@ function FaixaCobranca({ escritorio, administrador }: { escritorio: EscritorioPu
   const fatura = administrador ? escritorio.cobranca?.fatura : null;
   return (
     <div className={`faixa-cobranca${escritorio.somente_leitura ? ' bloqueio' : ''}`} role="status">
-      {escritorio.somente_leitura
+      {escritorio.somente_leitura && escritorio.cobranca?.canceladaEm
+        ? <span><b>Assinatura cancelada.</b> Os dados continuam disponíveis para consulta e exportação, mas não é possível gravar. {administrador ? 'Para voltar a usar, fale com a equipe Spartacus.' : 'Avise o administrador do escritório.'}</span>
+        : escritorio.somente_leitura
         ? <span><b>Modo só leitura.</b> A mensalidade está em atraso: os dados continuam disponíveis para consulta e exportação, mas não é possível gravar até a confirmação do pagamento.</span>
         : <span><b>Mensalidade em atraso{dias ? ` há ${dias} dia${dias === 1 ? '' : 's'}` : ''}.</b> {administrador ? `Pague a fatura para evitar o modo só leitura (a partir do ${DIA_SOMENTE_LEITURA}º dia).` : 'Avise o administrador do escritório.'}</span>}
       {fatura && <a className="btn pequeno primario" href={fatura} target="_blank" rel="noreferrer">Pagar a fatura</a>}

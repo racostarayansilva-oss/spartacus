@@ -22,12 +22,16 @@ export function somarDias(d: DataISO, n: number): DataISO {
   return iso(x);
 }
 
-export function somarAnos(d: DataISO, n: number): DataISO {
+/**
+ * Soma anos. Quando o dia não existe no ano de chegada (29/02):
+ * - 'antes' (padrão): 28/02, o lado seguro para janelas e prazos que vencem;
+ * - 'depois': 01/03, como a idade (CC art. 132 §3: "ou no imediato, se faltar exata correspondência").
+ */
+export function somarAnos(d: DataISO, n: number, faltandoDia: 'antes' | 'depois' = 'antes'): DataISO {
   const x = parse(d);
   const dia = x.getUTCDate();
   x.setUTCFullYear(x.getUTCFullYear() + n);
-  // 29/02 + 1 ano vira 28/02, não 01/03
-  if (x.getUTCDate() !== dia) x.setUTCDate(0);
+  if (x.getUTCDate() !== dia) x.setUTCDate(faltandoDia === 'antes' ? 0 : 1);
   return iso(x);
 }
 

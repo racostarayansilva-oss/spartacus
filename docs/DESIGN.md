@@ -39,7 +39,9 @@ Tema escuro: base ferro (`#0D0909`, superfícies `#171111`/`#1F1818`); a cor de 
 
 ## Formas
 
-Cantos retos em tudo (os tokens `--raio-*` existem e valem 0). Campos com fio `--borda-campo`; cartões com fio `--borda`.
+Cantos retos em tudo (os tokens `--raio-*` existem e valem 0; use sempre o token, nunca um valor em px). Campos com fio `--borda-campo`; cartões com fio `--borda`.
+
+Única exceção, o círculo de propósito: pontos de situação e de aviso, marcadores da linha do tempo, avatares, amostras de cor das etiquetas, o botão de gravar do Ditado e o ✕ das áreas no editor de PDF.
 
 ## Componentes
 

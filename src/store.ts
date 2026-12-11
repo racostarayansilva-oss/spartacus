@@ -535,12 +535,12 @@ export function substituir(b: Banco) {
 }
 
 /** Altera o banco. A função recebe uma cópia e pode modificá-la diretamente. */
-export function alterar(fn: (b: Banco) => void) {
+export function alterar(fn: (b: Banco) => void, opcoes: { semNotificar?: boolean } = {}) {
   const antes = estado;
   const copia: Banco = structuredClone(estado);
   fn(copia);
   // Central de notificações: quem entrou numa tarefa ou foi mencionado com @
-  if (tarefasMudaramPessoas(antes.tarefas, copia.tarefas)) {
+  if (!opcoes.semNotificar && tarefasMudaramPessoas(antes.tarefas, copia.tarefas)) {
     const novas = derivarNotificacoes(antes.tarefas, copia.tarefas, copia.usuarios, copia.config.usuarioAtualId, new Date().toISOString(), novoId);
     if (novas.length) copia.notificacoes = [...(copia.notificacoes ?? []), ...novas];
   }
@@ -573,7 +573,8 @@ export function importarJson(texto: string) {
   const manterEmails = !Array.isArray(b.emails), manterSenhas = !Array.isArray(b.senhas), manterNotif = !Array.isArray(b.notificacoes);
   completar(b);
   if (MODO_NUVEM) {
-    // Usuários e logs vêm do login/servidor; mantém os atuais
+    // Usuários e logs vêm do login/servidor; mantém os atuais.
+    // semNotificar: restaurar 500 tarefas não pode avisar a equipe de 500 "tarefas novas".
     alterar((db) => {
       Object.assign(db, {
         ...b, usuarios: db.usuarios, logsCpf: db.logsCpf,
@@ -581,9 +582,12 @@ export function importarJson(texto: string) {
         notificacoes: manterNotif ? db.notificacoes : b.notificacoes,
         config: { ...b.config, usuarioAtualId: db.config.usuarioAtualId, tema: db.config.tema },
       });
-    });
+    }, { semNotificar: true });
     return;
   }
+  if (manterEmails) b.emails = estado.emails;
+  if (manterSenhas) b.senhas = estado.senhas;
+  if (manterNotif) b.notificacoes = estado.notificacoes;
   estado = b;
   salvar();
   avisar();

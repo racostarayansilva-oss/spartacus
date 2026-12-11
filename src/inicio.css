@@ -272,20 +272,20 @@
 .contratar-corpo { max-width: 720px; margin: 0 auto; padding: 110px 20px 60px; }
 .contratar-corpo h1 { margin: 0 0 8px; }
 .contratar-form { display: grid; gap: 18px; margin-top: 24px; }
-.contratar-form fieldset { border: 1px solid rgba(0,0,0,.12); border-radius: 12px; padding: 16px 18px 18px; display: grid; gap: 12px; margin: 0; background: rgba(255,255,255,.6); }
+.contratar-form fieldset { border: 1px solid rgba(0,0,0,.12); border-radius: 0; padding: 16px 18px 18px; display: grid; gap: 12px; margin: 0; background: rgba(255,255,255,.6); }
 .contratar-form legend { font-weight: 700; padding: 0 6px; }
 .contratar-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
-.contratar-form input[type="text"], .contratar-form input:not([type]), .contratar-form input[type="email"] { font: inherit; padding: 10px 12px; border: 1px solid rgba(0,0,0,.2); border-radius: 8px; background: #fff; }
+.contratar-form input[type="text"], .contratar-form input:not([type]), .contratar-form input[type="email"] { font: inherit; padding: 10px 12px; border: 1px solid rgba(0,0,0,.2); border-radius: 0; background: #fff; }
 .contratar-form small { font-weight: 400; opacity: .7; }
 .contratar-planos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-.contratar-planos label { grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; border: 1px solid rgba(0,0,0,.15); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.contratar-planos label { grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; border: 1px solid rgba(0,0,0,.15); border-radius: 0; padding: 10px 12px; cursor: pointer; background: #fff; }
 .contratar-planos label.ativo { border-color: #A80F17; box-shadow: 0 0 0 2px rgba(168,15,23,.15); }
 .contratar-planos label span { grid-column: 2; font-weight: 400; font-size: 13px; opacity: .75; }
-.contratar-slug { display: flex; align-items: center; border: 1px solid rgba(0,0,0,.2); border-radius: 8px; background: #fff; overflow: hidden; }
+.contratar-slug { display: flex; align-items: center; border: 1px solid rgba(0,0,0,.2); border-radius: 0; background: #fff; overflow: hidden; }
 .contratar-slug input { border: 0 !important; flex: 1; min-width: 0; }
 .contratar-slug span { padding: 0 12px; opacity: .65; white-space: nowrap; font-weight: 400; }
 .contratar-aceite { grid-template-columns: auto 1fr !important; align-items: start; font-weight: 400 !important; }
 .contratar-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 16px; }
-.contratar-erro { background: #fde8e8; color: #8a1116; padding: 10px 14px; border-radius: 8px; }
-.contratar-aviso { margin-top: 24px; background: #fff6e0; padding: 16px; border-radius: 10px; }
+.contratar-erro { background: #fde8e8; color: #8a1116; padding: 10px 14px; border-radius: 0; }
+.contratar-aviso { margin-top: 24px; background: #fff6e0; padding: 16px; border-radius: 0; }
 .contratar-nota { font-size: 13px; opacity: .75; margin: 0; }

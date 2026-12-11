@@ -256,6 +256,9 @@ export async function agendaIcs(token: string, hoje = hojeBrasil()): Promise<str
   if (!link) return null;
   const esc = await escritorio(link.escritorio_id);
   if (!esc) return null;
+  // Pessoa bloqueada ou que saiu do escritório perde a agenda na hora (o link continua no banco, mas não serve mais)
+  const [perfil] = (await rest(`perfis?select=papel&auth_id=eq.${link.auth_id}&escritorio_id=eq.${esc.id}`)) || [];
+  if (!perfil || !['advogado', 'equipe'].includes(perfil.papel)) return null;
   const [compromissos, tarefas, audiencias, processos, clientes] = await Promise.all([
     lerColecao<Compromisso>('compromissos', esc.id), lerColecao<Tarefa>('tarefas', esc.id), lerColecao<Audiencia>('audiencias', esc.id),
     lerColecao<Processo>('processos', esc.id), lerColecao<Cliente>('clientes', esc.id),

@@ -85,7 +85,10 @@ type Destino = 'nosso' | 'outro' | 'neutro';
 function destino(f: string, polo: 'A' | 'P'): Destino {
   const nosso = polo === 'P' ? NOSSO_REU : NOSSO_AUTOR;
   const contrario = polo === 'P' ? NOSSO_AUTOR : NOSSO_REU;
-  if (nosso.test(f) || /\bas partes\b|ambas as partes/.test(f)) return 'nosso';
+  if (/\bas partes\b|ambas as partes/.test(f)) return 'nosso';
+  // "Intime-se o INSS para implantar o benefício da parte autora": quem aparece primeiro é o intimado
+  const iNosso = f.search(nosso), iOutro = f.search(OUTROS);
+  if (iNosso >= 0 && (iOutro < 0 || iNosso < iOutro)) return 'nosso';
   if (OUTROS.test(f) || contrario.test(f)) return 'outro';
   if (PARTES.test(f)) return 'nosso';
   return 'neutro';

@@ -8,7 +8,7 @@ import { hoje } from '../lib/datas';
 import { analiseIdade, BENEFICIOS, pendentes } from '../lib/dossie';
 import { normalizar } from '../lib/importacao';
 import { Icone } from '../components/icones';
-import { Paginacao, Segmentos, Stat, Topo, Vazio } from '../components/ui';
+import { Paginacao, Segmentos, Stat, Topo, useSinalNaUrl, Vazio } from '../components/ui';
 import Dossie from '../components/clientes/Dossie';
 import FormCliente from '../components/clientes/FormCliente';
 
@@ -26,7 +26,8 @@ function Documentos({ c }: { c: Cliente }) {
 export default function Clientes() {
   const b = useBanco();
   const [params, setParams] = useSearchParams();
-  const [novo, setNovo] = useState(() => new URLSearchParams(window.location.search).get('novo') === '1');
+  const [novo, setNovo] = useState(false);
+  useSinalNaUrl('novo', (v) => { if (v === '1') setNovo(true); });
   const [busca, setBusca] = useState('');
   const [corretor, setCorretor] = useState('');
   const [beneficio, setBeneficio] = useState<Beneficio | ''>('');
