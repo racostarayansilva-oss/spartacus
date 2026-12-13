@@ -708,6 +708,8 @@ create table if not exists public.portal_acessos (
   pedidos int not null default 0,
   unique (escritorio_id, cliente_id)
 );
+-- Presenças confirmadas pelo cliente em audiência e perícia (chave do compromisso → quando confirmou)
+alter table portal_acessos add column if not exists confirmacoes jsonb not null default '{}'::jsonb;
 alter table portal_acessos enable row level security;
 drop policy if exists portal_equipe on portal_acessos;
 create policy portal_equipe on portal_acessos for all to authenticated

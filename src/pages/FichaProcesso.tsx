@@ -5,6 +5,7 @@ import { ETAPAS, faseAtual, indicadoresFicha, LinhaVida, ROTULO_TIPO, vidaDoProc
 import { editarEtapa, excluirProcesso, partesDoAssunto, registrarEtapa, removerEtapa, vinculosDoProcesso } from '../lib/processos';
 import { FormProcesso } from '../components/FormProcesso';
 import { ResumoInteligente } from '../components/ResumoInteligente';
+import { AvisosAoCliente } from '../components/AvisosAoCliente';
 import { ValoresProcesso } from '../components/ValoresProcesso';
 import { ListaSugestoes } from '../components/RevisarFases';
 import { aplicarSugestoes, faseComSugestoes, ignorarSugestoes, sugerirEtapas, textosDoProcesso } from '../lib/fases';
@@ -160,6 +161,8 @@ function Ficha({ p }: { p: Processo }) {
         <ResumoInteligente key={p.id} p={p} />
         <ValoresProcesso key={`${p.id}-${p.valor}-${JSON.stringify(p.provisionamento || {})}-${p.rpv?.atualizadoEm || ''}`} p={p} />
       </div>
+
+      {cliente && <AvisosAoCliente p={p} cliente={cliente} />}
 
       <div className="abas secao" role="tablist">
         <button role="tab" className={aba === 'vida' ? 'ativo' : ''} onClick={() => setAba('vida')}>Vida do processo</button>

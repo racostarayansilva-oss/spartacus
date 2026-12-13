@@ -13,7 +13,11 @@
 .portal-espera { padding: 40px 0; text-align: center; }
 .portal-cartao { display: grid; gap: 14px; padding: 20px 18px; background: var(--superficie); border: 1px solid var(--borda); }
 .portal-cartao.destaque { border: 2px solid var(--destaque); }
-.portal-cartao.destaque li { display: grid; padding: 4px 0; }
+.portal-cartao.destaque li { display: grid; gap: 4px; padding: 4px 0 14px; }
+.portal-cartao.destaque .portal-btn { margin-top: 8px; }
+.portal-avisos { gap: 12px !important; }
+.portal-avisos li { display: grid; gap: 2px; }
+.portal-avisos p { white-space: pre-line; }
 .portal-entrada { margin-top: 12px; }
 .portal-entrada label { display: grid; gap: 6px; font-weight: 600; }
 .portal-entrada input { width: 100%; min-height: 54px; padding: 10px 14px; border: 1px solid var(--texto-3); background: #fff; color: #120d0d; font: inherit; font-size: 20px; }

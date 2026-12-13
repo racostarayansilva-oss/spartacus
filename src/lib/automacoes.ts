@@ -36,12 +36,17 @@ export interface ConfigAutomacoes {
   lembreteDocumentos?: boolean;
   /** A11: o lembrete vai direto ao cliente (WhatsApp do escritório ou e-mail), sem passar pela equipe */
   lembreteDireto?: boolean;
+  /** A17: lembra da audiência, perícia ou avaliação social 2 dias antes e no dia */
+  lembreteCompromisso?: boolean;
+  /** A17: o lembrete vai direto ao cliente, sem passar pela equipe */
+  compromissoDireto?: boolean;
 }
 
 export const AUTOMACOES_PADRAO: Required<ConfigAutomacoes> = {
   prazoAutomatico: true, alertasPrazo: true, emailInss: true, relatorioSemanal: true, roteiroAoCriarProcesso: false,
   relatorioGestao: true, mensagensCorretores: false, alertaCnis: true,
   lembreteDocumentos: true, lembreteDireto: false,
+  lembreteCompromisso: true, compromissoDireto: false,
 };
 
 export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: string; texto: string }> = {
@@ -84,6 +89,14 @@ export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: stri
   lembreteDireto: {
     titulo: 'Lembrete de documentos direto ao cliente',
     texto: 'O lembrete acima vai sozinho para o cliente, pelo WhatsApp do escritório ou por e-mail, sem alguém conferir antes. Sem nenhum dos dois configurado, continua indo para o responsável.',
+  },
+  lembreteCompromisso: {
+    titulo: 'Lembrete de audiência e perícia',
+    texto: 'Dois dias antes e no dia da audiência, perícia ou avaliação social, às 8h, o responsável é avisado para lembrar o cliente. A mensagem pronta para o WhatsApp fica na ficha do processo, e o cliente confirma a presença pelo portal.',
+  },
+  compromissoDireto: {
+    titulo: 'Lembrete de audiência e perícia direto ao cliente',
+    texto: 'O lembrete acima vai sozinho para o cliente, pelo WhatsApp do escritório ou por e-mail, e o responsável recebe a confirmação de que foi enviado. Sem nenhum dos dois configurado, continua indo só para o responsável.',
   },
 };
 

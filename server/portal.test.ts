@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rodarDocumentos } from './automacoes/rotinas.js';
+import { rodarCompromissos, rodarDocumentos } from './automacoes/rotinas.js';
 import { atenderPortal, criarSessao, sessaoValida, tipoDoArquivo } from './portal.js';
 
 const EID = '00000000-0000-0000-0000-00000000000a';
@@ -17,7 +17,7 @@ const processo = { id: 'p1', clienteId: 'c1', numero: '1001', tipo: 'JEF', assun
 
 let gravados: { url: string; metodo: string; corpo: any }[] = [];
 let lidos: string[] = [];
-function banco(token: string, t: { envios?: unknown[]; acesso?: object; config?: object; acessos?: unknown[]; falharRegistro?: boolean } = {}) {
+function banco(token: string, t: { envios?: unknown[]; acesso?: object; config?: object; acessos?: unknown[]; falharRegistro?: boolean; compromissos?: unknown[]; confirmacoes?: object } = {}) {
   gravados = []; lidos = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
     const metodo = init.method || 'GET';
@@ -28,7 +28,8 @@ function banco(token: string, t: { envios?: unknown[]; acesso?: object; config?:
     }
     lidos.push(url);
     const tabela = url.split('/rest/v1/')[1].split('?')[0];
-    if (tabela === 'portal_acessos') return json(t.acessos || (url.includes(`token=eq.${token}`) ? [{ escritorio_id: EID, cliente_id: 'c1' }] : []));
+    if (tabela === 'portal_acessos') return json(t.acessos || (url.includes(`token=eq.${token}`) ? [{ escritorio_id: EID, cliente_id: 'c1', confirmacoes: t.confirmacoes || {} }] : []));
+    if (tabela === 'compromissos') return json((t.compromissos || []).map((dados) => ({ dados })));
     if (tabela === 'escritorios') return json([{ nome: 'Silva Adv', marca: {} }]);
     if (tabela === 'portal_envios') return json(t.envios || []);
     if (tabela === 'perfis') return json([{ auth_id: 'adm', email: 'a@x', nome: 'Adm', papel: 'advogado' }, { auth_id: 'u1', email: 'u@x', nome: 'Ana', papel: 'equipe' }]);
@@ -130,5 +131,52 @@ describe('lembrete de documentos', () => {
     banco('', { acessos: acesso('2026-11-01T10:00:00Z', 1), envios: [{ documento_id: 'd1', situacao: 'conferir', enviado_em: '2026-12-01', nome: 'x' }] });
     expect(await rodarDocumentos(esc, '2026-12-07')).toMatchObject({ lembretes: 0 });
     expect(gravados).toEqual([]);
+  });
+});
+
+const pericia = { id: 'k', titulo: 'Perícia às 09:30 — Maria', data: '2099-12-20', origem: 'audiencia', responsavelId: 'u1', status: 'pendente', processoId: 'p1' };
+
+describe('presença e lembrete de perícia', () => {
+  it('o cliente confirma uma data dele; a equipe é avisada; repetir não faz nada', async () => {
+    const chave = 'p1|Perícia|2099-12-20|09:30';
+    const token = novoToken(); banco(token, { compromissos: [pericia] });
+    const sessao = criarSessao(token);
+    const r: any = await atenderPortal('confirmar', { token, sessao, chave });
+    expect(r.portal.compromissos[0].confirmado).toBe(true);
+    expect(Object.keys(gravados.find((g) => g.metodo === 'PATCH')!.corpo.confirmacoes)).toEqual([chave]);
+    expect(gravados.find((g) => g.url.includes('/notificacoes'))!.corpo[0].dados).toMatchObject({ paraId: 'u1', link: '/processos/p1' });
+    await expect(atenderPortal('confirmar', { token, sessao, chave: 'p2|Perícia|2099-12-20|09:30' })).rejects.toMatchObject({ status: 409 });
+    await expect(atenderPortal('confirmar', { token, sessao: 'x', chave })).rejects.toMatchObject({ status: 401 });
+    banco(token, { compromissos: [pericia], confirmacoes: { [chave]: 'x' } });
+    await atenderPortal('confirmar', { token, sessao, chave });
+    expect(gravados).toEqual([]);
+  });
+
+  const esc = { id: EID, slug: 'silva', nome: 'Silva Adv', dominios: [], plano: 'recruta', whatsapp: {} };
+  it('2 dias antes avisa o responsável; fora da hora não avisa', async () => {
+    banco('', { compromissos: [pericia], acessos: [] });
+    expect(await rodarCompromissos(esc, '2099-12-18')).toMatchObject({ lembretes: 1, avisos: 1, aoCliente: 0 });
+    expect(gravados[0].corpo[0].dados.tarefaTitulo).toBe('Lembrar o cliente: Maria das Graças');
+    banco('', { compromissos: [pericia], acessos: [] });
+    expect(await rodarCompromissos(esc, '2099-12-15')).toEqual({ lembretes: 0 });
+  });
+
+  it('direto ao cliente: manda uma vez pelo WhatsApp e, se falhar, pede para a equipe avisar', async () => {
+    process.env.EVOLUTION_API_KEY = 'k';
+    const comZap = { ...esc, whatsapp: { instancia: 'silva' } };
+    const config = { automacoes: { compromissoDireto: true } };
+    banco('', { compromissos: [pericia], acessos: [], config });
+    expect(await rodarCompromissos(comZap, '2099-12-18')).toMatchObject({ aoCliente: 1, falhas: 0 });
+    const zap = gravados.filter((g) => g.url.includes('/message/sendText/silva'));
+    expect(zap).toHaveLength(1);
+    expect(zap[0].corpo).toMatchObject({ number: '5591999110001' });
+    // Avisado antes de enviar: servidor reiniciado não repete
+    expect(gravados.findIndex((g) => g.url.includes('/notificacoes'))).toBeLessThan(gravados.indexOf(zap[0]));
+    banco('', { compromissos: [pericia], acessos: [], config });
+    const normal = globalThis.fetch;
+    vi.stubGlobal('fetch', (u: string, i: any) => (u.includes('sendText') ? Promise.resolve(new Response('x', { status: 500 })) : normal(u, i)));
+    expect(await rodarCompromissos(comZap, '2099-12-18')).toMatchObject({ aoCliente: 0, falhas: 1 });
+    expect(gravados.at(-1)!.corpo[0].dados.tarefaTitulo).toContain('NÃO chegou');
+    delete process.env.EVOLUTION_API_KEY;
   });
 });

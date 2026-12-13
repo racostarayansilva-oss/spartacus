@@ -3,22 +3,22 @@
 //   e a agenda em iCalendar de cada pessoa. As regras ficam em src/lib/automacoes.ts e src/lib/cobranca.ts.
 import type { Audiencia, Cliente, Compromisso, Corretor, EmailRecebido, Intimacao, Lancamento, Notificacao, Processo, Registro, Tarefa, Usuario } from '../../src/store.js';
 import { BaseGestao, conferenciaCnis, JANELA_CNIS, mensagensCorretores, relatorioGestao, relatorioGestaoEmTexto } from '../../src/lib/gestao.js';
-import { enviarWhatsapp } from '../monitor/whatsapp.js';
+import { enviarWhatsapp, whatsappConfigurado } from '../monitor/whatsapp.js';
 import { timingSafeEqual } from 'node:crypto';
 import { ErroApi } from '../http.js';
 import {
   alertasDePrazo, automacaoLigada, compromissoDoEmailInss, eventosDaPessoa, gerarIcs, lerEmailInss, notificacoesDosAlertas,
   opcoesCalendarioDaConfig, relatorioEmTexto, relatorioSemanal,
 } from '../../src/lib/automacoes.js';
-import { type AcessoPortal, type EnvioPortal, faltamDoCliente, horaDeLembrar, textoDoPedido } from '../../src/lib/portal.js';
+import { type AcessoPortal, type EnvioPortal, compromissosDoCliente, faltamDoCliente, horaDeLembrar, marcoDoLembrete, textoDoLembrete, textoDoPedido } from '../../src/lib/portal.js';
 import { CobrancaEscritorio, passoCobranca, textoAvisoAtraso } from '../../src/lib/cobranca.js';
 import {
   equipe, escritorio, EscritorioMonitor, escritoriosEmUso, gravarColecao, gravarEstado, lerColecao, lerConfig, lerEstado, lerIds, rest,
 } from '../monitor/banco.js';
 import { enderecoDoEscritorio, hojeBrasil } from '../monitor/rotinas.js';
-import { enviarEmail } from './correio.js';
+import { correioConfigurado, enviarEmail } from './correio.js';
 
-export type RotinaAutomacao = 'documentos' | 'alertas' | 'relatorio' | 'cobranca' | 'gestao' | 'corretores';
+export type RotinaAutomacao = 'documentos' | 'compromissos' | 'alertas' | 'relatorio' | 'cobranca' | 'gestao' | 'corretores';
 type Resumo = Record<string, number | string | boolean | undefined>;
 
 const h = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -134,6 +134,66 @@ export async function rodarCorretores(esc: EscritorioMonitor, hoje = hojeBrasil(
   return { corretores: msgs.length, enviadas, falhas };
 }
 
+// ---------- Mensagens ao cliente (só com a opção "direto ao cliente" ligada) ----------
+
+const destinoDoCliente = (esc: EscritorioMonitor, c: Cliente) => {
+  const numero = String(c.telefone || '').replace(/\D/g, '');
+  return { instancia: esc.whatsapp?.instancia, destino: numero.length < 10 ? undefined : numero.length <= 11 ? `55${numero}` : numero };
+};
+const podeAvisarCliente = (esc: EscritorioMonitor, c: Cliente) => whatsappConfigurado(destinoDoCliente(esc, c)) || (!!c.email && correioConfigurado());
+
+/** WhatsApp do escritório; sem ele (ou se falhar), e-mail. */
+async function avisarCliente(esc: EscritorioMonitor, c: Cliente, assunto: string, texto: string): Promise<boolean> {
+  const enviado = await enviarWhatsapp(texto, destinoDoCliente(esc, c)).catch(() => false);
+  return enviado || (!!c.email && await enviarEmail({ para: [c.email], nomeRemetente: esc.nome, assunto, texto }).catch(() => false));
+}
+
+// ---------- A17: lembrete de audiência, perícia e avaliação social ----------
+
+export async function rodarCompromissos(esc: EscritorioMonitor, hoje = hojeBrasil()): Promise<Resumo> {
+  const config = await lerConfig(esc.id);
+  if (!automacaoLigada(config, 'lembreteCompromisso')) return { desligado: true };
+  const [processos, audiencias, tarefas, compromissos, clientes, pessoas] = await Promise.all([
+    lerColecao<Processo>('processos', esc.id), lerColecao<Audiencia>('audiencias', esc.id), lerColecao<Tarefa>('tarefas', esc.id),
+    lerColecao<Compromisso>('compromissos', esc.id), lerColecao<Cliente>('clientes', esc.id), equipe(esc.id),
+  ]);
+  const direto = automacaoLigada(config, 'compromissoDireto');
+  const itens = compromissosDoCliente({ processos, audiencias, tarefas, compromissos }, hoje).flatMap((k) => {
+    const marco = marcoDoLembrete(k.data, hoje);
+    const processo = processos.find((p) => p.id === k.processoId)!;
+    const cliente = clientes.find((c) => c.id === processo.clienteId);
+    if (!marco || !cliente) return [];
+    const resp = pessoas.filter((p) => p.auth_id === processo.responsavelId);
+    return [{ k, marco, cliente, para: resp.length ? resp : pessoas.filter((p) => p.papel === 'advogado'), direto: direto && podeAvisarCliente(esc, cliente) }];
+  });
+  if (!itens.length) return { lembretes: 0 };
+  const acessos: AcessoPortal[] = (await rest(`portal_acessos?select=*&escritorio_id=eq.${esc.id}&limit=5000`)) || [];
+  const acessoDe = (c: Cliente) => acessos.find((a) => a.cliente_id === c.id);
+  const aviso = (i: (typeof itens)[number], titulo: string, trecho: string, sufixo = ''): Notificacao[] => i.para.map((p) => ({
+    id: `lembrete-${i.k.chave}-${i.marco}${sufixo}-${p.auth_id}`, paraId: p.auth_id, deId: 'sistema', tipo: 'aviso', tarefaId: '',
+    tarefaTitulo: titulo.slice(0, 160), trecho: trecho.slice(0, 300), link: `/processos/${i.k.processoId}`, em: new Date().toISOString(), lida: false,
+  }));
+  const dia = (i: (typeof itens)[number]) => `${i.k.tipo} em ${i.k.data.split('-').reverse().join('/')}${i.k.hora ? ` às ${i.k.hora}` : ''}.`;
+  const presenca = (i: (typeof itens)[number]) => (acessoDe(i.cliente)?.confirmacoes?.[i.k.chave] ? ' O cliente já confirmou que vai.' : '');
+  // O aviso à equipe é gravado antes do envio: servidor reiniciado no mesmo dia não manda duas vezes ao cliente
+  const novas = new Set((await notificarNovas(esc.id, itens.flatMap((i) => (i.direto
+    ? aviso(i, `Lembrete enviado ao cliente: ${i.cliente.nome}`, `${dia(i)}${presenca(i)}`)
+    : aviso(i, `Lembrar o cliente: ${i.cliente.nome}`, `${dia(i)}${presenca(i)} A mensagem pronta está na ficha do processo.`))))).map((n) => n.id));
+  let aoCliente = 0, falhas = 0;
+  for (const i of itens) {
+    if (!i.direto || !i.para.some((p) => novas.has(`lembrete-${i.k.chave}-${i.marco}-${p.auth_id}`))) continue;
+    const acesso = acessoDe(i.cliente);
+    const texto = textoDoLembrete({
+      nome: i.cliente.nome, escritorio: esc.nome, compromisso: i.k, hoje, confirmado: !!acesso?.confirmacoes?.[i.k.chave],
+      link: acesso && `${enderecoDoEscritorio(esc)}/portal#${acesso.token}`,
+    });
+    if (await avisarCliente(esc, i.cliente, `Lembrete: ${i.k.tipo.toLowerCase()} em ${i.k.data.split('-').reverse().join('/')}`, texto)) { aoCliente++; continue; }
+    falhas++;
+    await notificarNovas(esc.id, aviso(i, `O lembrete NÃO chegou ao cliente: ${i.cliente.nome}`, `${dia(i)} O envio falhou: avise o cliente pela ficha do processo.`, '-falhou'));
+  }
+  return { lembretes: itens.length, avisos: novas.size, aoCliente, falhas };
+}
+
 // ---------- A11: documentos pedidos que ainda não chegaram ----------
 
 export async function rodarDocumentos(esc: EscritorioMonitor, hoje = hojeBrasil()): Promise<Resumo> {
@@ -158,11 +218,7 @@ export async function rodarDocumentos(esc: EscritorioMonitor, hoje = hojeBrasil(
     let enviado = false;
     if (direto) {
       const texto = textoDoPedido({ nome: c.nome, escritorio: esc.nome, faltam, link: `${enderecoDoEscritorio(esc)}/portal#${a.token}`, lembrete: true });
-      const numero = String(c.telefone || '').replace(/\D/g, '');
-      if (esc.whatsapp?.instancia && numero.length >= 10) {
-        enviado = await enviarWhatsapp(texto, { instancia: esc.whatsapp.instancia, destino: numero.length <= 11 ? `55${numero}` : numero }).catch(() => false);
-      }
-      if (!enviado && c.email) enviado = await enviarEmail({ para: [c.email], nomeRemetente: esc.nome, assunto: 'Documentos que faltam para o seu caso', texto }).catch(() => false);
+      enviado = await avisarCliente(esc, c, 'Documentos que faltam para o seu caso', texto);
     }
     if (enviado) { aoCliente++; continue; }
     const resp = pessoas.filter((p) => p.auth_id === c.responsavelId);
@@ -327,7 +383,7 @@ export async function executarAutomacao(rotina: RotinaAutomacao): Promise<void> 
     for (const esc of await escritoriosEmUso()) {
       const inicio = new Date().toISOString();
       try {
-        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : rotina === 'gestao' ? await rodarGestao(esc) : rotina === 'corretores' ? await rodarCorretores(esc) : rotina === 'documentos' ? await rodarDocumentos(esc) : await rodarRelatorio(esc);
+        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : rotina === 'gestao' ? await rodarGestao(esc) : rotina === 'corretores' ? await rodarCorretores(esc) : rotina === 'documentos' ? await rodarDocumentos(esc) : rotina === 'compromissos' ? await rodarCompromissos(esc) : await rodarRelatorio(esc);
         await gravarEstado(esc.id, `auto-${rotina}`, { situacao: 'ok', inicio, fim: new Date().toISOString(), origem: 'agenda', resumo });
       } catch (e: any) {
         const erro = String(e?.message || e).slice(0, 300);

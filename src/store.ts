@@ -92,6 +92,8 @@ export interface Processo {
   provisionamento?: { provisionar: boolean; valor?: number; risco?: 'provavel' | 'possivel' | 'remota' };
   /** Resumo Inteligente gerado por IA (só quando alguém pede, na ficha) */
   resumoIA?: { texto: string; pontos: string[]; geradoEm: string; geradoPor: string; modelo: string };
+  /** Novidades em linguagem simples, aprovadas pela equipe, que o cliente lê no portal */
+  avisosCliente?: { id: string; em: string; texto: string; por: string }[];
   /** Fase no Legis (relatório de processos): instrução, recursal ou execução */
   faseLegis?: 'instrucao' | 'recursal' | 'execucao';
   /** Execução: valor e andamento da RPV */

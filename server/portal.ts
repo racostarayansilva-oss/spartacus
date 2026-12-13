@@ -1,7 +1,7 @@
 // Portal do cliente: o cliente entra pelo link secreto que o escritório mandou e confirma CPF e data de nascimento.
 // Aqui tudo usa a chave secreta do banco, então cada leitura filtra pelo escritório E pelo cliente do link.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Audiencia, Cliente, Processo, Tarefa } from '../src/store.js';
+import type { Audiencia, Cliente, Compromisso, Processo, Tarefa } from '../src/store.js';
 import { somenteDigitos } from '../src/lib/cpf.js';
 import { type EnvioPortal, montarPortal } from '../src/lib/portal.js';
 import { notificarNovas } from './automacoes/rotinas.js';
@@ -36,19 +36,19 @@ export function sessaoValida(token: string, sessao: unknown, agora = Date.now())
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-interface Contexto { token: string; eid: string; escritorio: { nome: string; logo?: string }; cliente: Cliente }
+interface Contexto { token: string; eid: string; escritorio: { nome: string; logo?: string }; cliente: Cliente; confirmacoes: Record<string, string> }
 const enc = encodeURIComponent;
 
 async function abrir(token: unknown): Promise<Contexto> {
   const t = String(token || '');
   if (!/^[0-9a-f]{64}$/.test(t)) throw new ErroApi(404, LINK_INVALIDO);
-  const [acesso] = (await rest(`portal_acessos?select=escritorio_id,cliente_id&token=eq.${t}`)) || [];
+  const [acesso] = (await rest(`portal_acessos?select=escritorio_id,cliente_id,confirmacoes&token=eq.${t}`)) || [];
   if (!acesso) throw new ErroApi(404, LINK_INVALIDO);
   const eid: string = acesso.escritorio_id;
   const [esc] = (await rest(`escritorios?select=nome,marca&id=eq.${eid}&situacao=in.(implantacao,ativo)`)) || [];
   const [linha] = (await rest(`clientes?select=dados&escritorio_id=eq.${eid}&id=eq.${enc(acesso.cliente_id)}`)) || [];
   if (!esc || !linha) throw new ErroApi(404, LINK_INVALIDO);
-  return { token: t, eid, escritorio: { nome: esc.marca?.nome || esc.nome, logo: esc.marca?.logo }, cliente: linha.dados };
+  return { token: t, eid, escritorio: { nome: esc.marca?.nome || esc.nome, logo: esc.marca?.logo }, cliente: linha.dados, confirmacoes: acesso.confirmacoes || {} };
 }
 
 const lerEnvios = async (x: Contexto): Promise<EnvioPortal[]> =>
@@ -59,12 +59,13 @@ async function dados(x: Contexto) {
     ((await rest(`${tabela}?select=dados&escritorio_id=eq.${x.eid}&${filtro}&limit=1000`)) || []).map((l: { dados: T }) => l.dados);
   const processos = await dela<Processo>('processos', `dados->>clienteId=eq.${enc(x.cliente.id)}`);
   const ids = processos.map((p) => `"${String(p.id).replace(/["\\]/g, '')}"`).join(',');
-  const [audiencias, tarefas, envios] = await Promise.all([
+  const [audiencias, tarefas, compromissos, envios] = await Promise.all([
     ids ? dela<Audiencia>('audiencias', `dados->>processoId=in.(${enc(ids)})`) : [],
     ids ? dela<Tarefa>('tarefas', `dados->>processoId=in.(${enc(ids)})&dados->>tipo=in.(pericia,audiencia)`) : [],
+    ids ? dela<Compromisso>('compromissos', `dados->>processoId=in.(${enc(ids)})&dados->>origem=in.(audiencia,inss)`) : [],
     lerEnvios(x),
   ]);
-  return { escritorio: x.escritorio, portal: montarPortal(x.cliente, { processos, audiencias, tarefas, envios }, hojeBrasil()) };
+  return { escritorio: x.escritorio, portal: montarPortal(x.cliente, { processos, audiencias, tarefas, compromissos, envios, confirmacoes: x.confirmacoes }, hojeBrasil()) };
 }
 
 /** Tipo pelo conteúdo do arquivo, não pelo nome nem pelo que o navegador diz. */
@@ -122,6 +123,26 @@ async function avisarEquipe(x: Contexto, chave: string, oQue: string) {
   })));
 }
 
+/** O cliente toca em "Confirmo que vou". Só vale para data que está mesmo na lista dele. */
+async function confirmar(x: Contexto, chave: string) {
+  const atual = (await dados(x)).portal.compromissos;
+  const k = atual.find((y) => y.chave === chave);
+  if (!k) throw new ErroApi(409, 'Esta data mudou. Atualize a página para ver a data certa.');
+  if (k.confirmado) return;
+  // Guarda só as datas que ainda valem
+  x.confirmacoes = { ...Object.fromEntries(atual.filter((y) => y.confirmado).map((y) => [y.chave, x.confirmacoes[y.chave]])), [chave]: new Date().toISOString() };
+  await rest(`portal_acessos?token=eq.${x.token}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ confirmacoes: x.confirmacoes }) });
+  const processoId = chave.split('|')[0];
+  const [pessoas, [linha]] = await Promise.all([equipe(x.eid), rest(`processos?select=dados&escritorio_id=eq.${x.eid}&id=eq.${enc(processoId)}`)]);
+  const resp = pessoas.filter((p) => p.auth_id === linha?.dados?.responsavelId);
+  await notificarNovas(x.eid, (resp.length ? resp : pessoas.filter((p) => p.papel === 'advogado')).map((p) => ({
+    id: `confirmou-${chave}-${p.auth_id}`, paraId: p.auth_id, deId: 'sistema', tipo: 'aviso' as const, tarefaId: '',
+    tarefaTitulo: `Presença confirmada: ${x.cliente.nome}`.slice(0, 160),
+    trecho: `${k.tipo} em ${k.data.split('-').reverse().join('/')}${k.hora ? ` às ${k.hora}` : ''}. O cliente confirmou pelo portal.`,
+    link: `/processos/${processoId}`, em: new Date().toISOString(), lida: false,
+  }))).catch((e) => console.error('[portal] aviso', String(e?.message || e).slice(0, 200)));
+}
+
 /** POST /api/portal/<acao> */
 export async function atenderPortal(acao: string, corpo: any): Promise<unknown> {
   if (!bancoMonitorConfigurado()) throw new ErroApi(503, 'O portal está desligado neste servidor.');
@@ -142,6 +163,7 @@ export async function atenderPortal(acao: string, corpo: any): Promise<unknown> 
   }
   if (!sessaoValida(x.token, corpo?.sessao)) throw new ErroApi(401, 'Sua entrada expirou. Informe CPF e data de nascimento de novo.');
   if (acao === 'dados') return dados(x);
+  if (acao === 'confirmar') { await confirmar(x, String(corpo?.chave || '')); return dados(x); }
   if (acao === 'enviar') { await receber(x, corpo); return dados(x); }
   throw new ErroApi(404, 'Não encontrado.');
 }

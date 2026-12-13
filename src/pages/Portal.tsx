@@ -3,7 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { formatarCpf } from '../lib/cpf';
 import { formatar } from '../lib/datas';
-import type { DadosPortal, SituacaoDocumento } from '../lib/portal';
+import { type DadosPortal, oQueLevar, type SituacaoDocumento } from '../lib/portal';
 import { emBase64 } from '../arquivosModelos';
 import { Icone } from '../components/icones';
 import '../portal.css';
@@ -157,6 +157,15 @@ function Painel({ token, sessao, d, aoMudar, aoExpirar }: { token: string; sessa
     } finally { setEnviando(null); }
   };
 
+  const [confirmando, setConfirmando] = useState('');
+  const confirmar = async (chave: string) => {
+    setConfirmando(chave); setAviso(null);
+    try { aoMudar((await chamar<{ portal: DadosPortal }>('confirmar', { token, sessao, chave })).portal); } catch (x: any) {
+      if (x.status === 401) return aoExpirar(x.message);
+      setAviso({ em: chave, erro: true, texto: x.message });
+    } finally { setConfirmando(''); }
+  };
+
   const docs = [...d.documentos].sort((a, b) => ORDEM.indexOf(a.situacao) - ORDEM.indexOf(b.situacao));
   const faltam = docs.filter((x) => x.situacao === 'falta' || x.situacao === 'reenviar').length;
   const mensagem = (id: string) => aviso?.em === id && <p className={aviso.erro ? 'portal-erro' : 'portal-ok'} role="status">{aviso.texto}</p>;
@@ -170,14 +179,19 @@ function Painel({ token, sessao, d, aoMudar, aoExpirar }: { token: string; sessa
         <section className="portal-cartao destaque">
           <h2>Datas marcadas</h2>
           <ul>
-            {d.compromissos.map((k, i) => (
-              <li key={i}>
+            {d.compromissos.map((k) => (
+              <li key={k.chave}>
                 <b>{k.tipo}: {formatar(k.data)}{k.hora && ` às ${k.hora}`}</b>
                 {k.local && <span>{k.local}</span>}
+                <span>{oQueLevar(k.tipo)}</span>
+                {k.confirmado
+                  ? <span className="portal-ok portal-situacao"><Icone nome="concluir" tamanho={15} />Você confirmou que vai</span>
+                  : <button type="button" className="portal-btn" disabled={confirmando !== ''} onClick={() => void confirmar(k.chave)}>{confirmando === k.chave ? 'Confirmando…' : 'Confirmo que vou'}</button>}
+                {mensagem(k.chave)}
               </li>
             ))}
           </ul>
-          <p>Chegue com antecedência e leve documento com foto. Em caso de dúvida, fale com o escritório.</p>
+          <p>Chegue com antecedência. Se não puder ir, avise o escritório o quanto antes.</p>
         </section>
       )}
 
@@ -220,7 +234,9 @@ function Painel({ token, sessao, d, aoMudar, aoExpirar }: { token: string; sessa
         {d.processos.map((p) => (
           <article key={p.numero} className="portal-processo">
             <b>{p.assunto || p.tipo}</b>
-            <p>{p.explicacao}</p>
+            {p.avisos.length > 0 ? (
+              <ul className="portal-avisos">{p.avisos.map((a) => <li key={a.em}><small>{new Date(a.em).toLocaleDateString('pt-BR')}</small><p>{a.texto}</p></li>)}</ul>
+            ) : <p>{p.explicacao}</p>}
             <small>Fase: {p.fase}{p.desde && `, desde ${formatar(p.desde)}`}<br />Número: {p.numero}</small>
           </article>
         ))}

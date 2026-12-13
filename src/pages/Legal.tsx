@@ -107,7 +107,7 @@ export function Privacidade() {
           <tr><td>E-mail e senha dos usuários; registros de acesso</td><td>Login, segurança e prevenção de fraude</td><td>Execução de contrato (art. 7º, V) e legítimo interesse (art. 7º, IX); guarda de registros (Marco Civil, art. 15)</td></tr>
           <tr><td>Dados dos clientes dos escritórios</td><td>Prestar o serviço ao escritório (organização de clientes, processos e documentos)</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
           <tr><td>Conversas dos usuários com os agentes de IA (perguntas e respostas)</td><td>Histórico, para a própria pessoa reler e continuar a conversa; só ela tem acesso pelo sistema</td><td>Execução de contrato (art. 7º, V)</td></tr>
-          <tr><td>Portal do cliente: CPF e data de nascimento (conferidos na entrada), documentos enviados e data do último acesso</td><td>Permitir que o cliente do escritório acompanhe o caso e envie documentos</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
+          <tr><td>Portal do cliente: CPF e data de nascimento (conferidos na entrada), documentos enviados, data do último acesso e presenças confirmadas em audiência e perícia</td><td>Permitir que o cliente do escritório acompanhe o caso e envie documentos</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
           <tr><td>Registros das consultas por CPF (quem, quando, CPF mascarado)</td><td>Auditoria e prova do uso legítimo</td><td>Legítimo interesse e cumprimento de obrigação (art. 7º, II e IX; art. 37)</td></tr>
         </tbody>
       </table>
@@ -121,7 +121,7 @@ export function Privacidade() {
         <li><strong>Resend</strong>: envio de e-mails do sistema (convites, recuperação de senha).</li>
         <li><strong>Asaas</strong>: cobranças e pagamentos.</li>
         <li><strong>HydraCPF</strong>: Consulta por CPF, só quando o escritório usa o recurso, e só para seus clientes.</li>
-        <li><strong>Serviços de inteligência artificial</strong> (Anthropic Claude, DeepSeek, Google Gemini): só quando o usuário pede um resumo ou pergunta a um agente de IA; o texto enviado é o mínimo necessário.</li>
+        <li><strong>Serviços de inteligência artificial</strong> (Anthropic Claude, DeepSeek, Google Gemini): só quando o usuário pede um resumo, a explicação de uma publicação para o cliente ou pergunta a um agente de IA; o texto enviado é o mínimo necessário.</li>
         <li><strong>Fontes públicas</strong> (DJEN/CNJ): consultadas pelo número da OAB para trazer publicações.</li>
       </ul>
       <p>Alguns desses serviços podem processar dados fora do Brasil. Nesses casos, a transferência segue o art. 33 da LGPD (cláusulas contratuais e garantias do fornecedor).</p>

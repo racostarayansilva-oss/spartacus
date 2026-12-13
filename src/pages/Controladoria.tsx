@@ -232,6 +232,9 @@ function CartaoIntimacao({ b, i }: { b: Banco; i: Intimacao }) {
           {eventoAgendado ? <span className="etiqueta verde">na agenda</span> : <button className="btn pequeno" onClick={agendarEvento}>Pôr na agenda</button>}
         </div>
       )}
+      {proc && (
+        <div className="mt"><Link to={`/processos/${proc.id}?avisar=${encodeURIComponent(i.id)}`} className="btn pequeno">Explicar ao cliente</Link></div>
+      )}
       {tarefa && <div className="mt"><Link to="/tarefas?aba=lista" className="mudo" style={{ fontSize: 13 }}>Tarefa criada: {tarefa.titulo} ({ROTULO_SITUACAO[tarefa.coluna]})</Link></div>}
       {calc.avisos.filter((a) => a.includes('conferir')).map((a) => <div key={a} className="aviso mt">{a}</div>)}
     </div>
