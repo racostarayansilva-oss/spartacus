@@ -1,0 +1,55 @@
+/* Chat dos agentes (pages/Agentes.tsx e components/ChatAgente.tsx). Aqui os cantos são suaves de propósito. */
+.agente-chat .agente-mensagens { gap: 22px; padding: 4px 2px; }
+.agente-msg.agente { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 12px; align-items: start; width: 100%; max-width: 780px; }
+.agente-msg.agente .agente-texto { position: relative; padding: 5px 0 0; background: none; border: 0; line-height: 1.65; }
+.agente-chat .agente-msg.usuario { max-width: min(78%, 560px); }
+.agente-msg.usuario .agente-texto { padding: 9px 15px; border: 0; border-radius: 18px 18px 5px 18px; }
+.agente-chat .agente-sugestoes .btn { border-radius: 999px; padding-inline: 16px; }
+
+.selo-agente { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--primario-suave); color: var(--primario); }
+
+/* Carregamento: anel fino girando em volta do capacete e um brilho que atravessa a frase */
+.selo-agente.pensando::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 35%, var(--destaque) 75%, var(--primario)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); animation: anel-gira 1.1s linear infinite; }
+.selo-agente.pensando .capacete { animation: capacete-respira 1.8s ease-in-out infinite; }
+.pensando-frase { align-self: center; justify-self: start; font-size: 14px; font-weight: 500; color: transparent; background: linear-gradient(100deg, var(--texto-2) 40%, var(--primario) 50%, var(--texto-2) 60%) 100% 0 / 280% 100%; -webkit-background-clip: text; background-clip: text; animation: frase-brilho 1.8s linear infinite, frase-entra .35s ease both; }
+@keyframes anel-gira { to { transform: rotate(360deg); } }
+@keyframes capacete-respira { 50% { opacity: .55; transform: scale(.92); } }
+@keyframes frase-brilho { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes frase-entra { from { opacity: 0; transform: translateY(4px); } }
+
+/* Chegada da resposta (1,7 s no total; ver DURACAO_EXPLOSAO). A máscara apaga as bordas: a explosão não fica presa num quadrado. */
+.agente-msg.chegou .agente-texto { animation: chegada-tremor .5s .08s linear; }
+.agente-msg.chegou .texto-ia > * { animation: chegada-texto .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: .62s; }
+.agente-msg.chegou .texto-ia > :nth-child(1) { animation-delay: .34s; }
+.agente-msg.chegou .texto-ia > :nth-child(2) { animation-delay: .42s; }
+.agente-msg.chegou .texto-ia > :nth-child(3) { animation-delay: .5s; }
+.agente-msg.chegou .texto-ia > :nth-child(4) { animation-delay: .56s; }
+.explosao { position: absolute; inset: -50px -10px auto -54px; height: max(190px, calc(100% + 70px)); max-height: 420px; overflow: hidden; pointer-events: none; z-index: 1; -webkit-mask: radial-gradient(closest-side, #000 45%, transparent 100%); mask: radial-gradient(closest-side, #000 45%, transparent 100%); }
+.explosao-centro { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.explosao .clarao { position: absolute; width: 900px; height: 900px; margin: -450px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffe0a0 14%, #f0a63c 30%, #c2202a 48%, rgba(168, 15, 22, .35) 60%, transparent 70%); animation: explosao-clarao .75s cubic-bezier(.1, .8, .3, 1) both; }
+.explosao .onda { position: absolute; width: 700px; height: 700px; margin: -350px; border-radius: 50%; border: 6px solid #f0a63c; animation: explosao-onda .8s .04s cubic-bezier(.1, .7, .3, 1) both; }
+.explosao .segunda { border-color: #a80f16; border-width: 3px; animation-delay: .16s; animation-duration: 1s; }
+.explosao i { position: absolute; width: var(--w); height: var(--h); background: var(--c); clip-path: polygon(0 30%, 55% 0, 100% 55%, 35% 100%); animation: explosao-estilhaco 1.15s cubic-bezier(.1, .75, .4, 1) both; }
+@keyframes explosao-clarao { 0% { transform: scale(.02); opacity: 1; } 35% { transform: scale(.75); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+@keyframes explosao-onda { 0% { transform: scale(.03); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes explosao-estilhaco { 0% { transform: rotate(var(--a)) translateX(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: rotate(var(--a)) translateX(var(--d)) rotate(var(--g)); opacity: 0; } }
+@keyframes chegada-tremor { 0%, 100% { transform: none; } 15% { transform: translate(-5px, 3px); } 30% { transform: translate(5px, -3px); } 45% { transform: translate(-4px, -2px); } 60% { transform: translate(3px, 2px); } 80% { transform: translate(-1px, 1px); } }
+@keyframes chegada-texto { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+
+/* Campo de pergunta: uma linha que cresce, com o botão dentro */
+.agente-chat .agente-entrada { border-top: 0; padding-top: 0; }
+.agente-campo { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 18px; background: var(--superficie-2); border: 1px solid var(--borda); border-radius: 26px; transition: border-color .15s; }
+.agente-campo:focus-within { border-color: var(--primario); }
+.agente-entrada .agente-campo textarea { flex: 1; min-width: 0; min-height: 38px; max-height: 180px; padding: 8px 0; background: none; border: 0; outline: 0; box-shadow: none; resize: none; field-sizing: content; line-height: 1.5; }
+.agente-enviar { flex: none; width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--primario); color: var(--sobre-primario); cursor: pointer; transition: opacity .15s, transform .15s; }
+.agente-enviar:hover:not(:disabled) { transform: scale(1.06); }
+.agente-enviar:disabled { opacity: .35; cursor: default; }
+.agente-enviar:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.agente-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; padding: 0 6px; flex-wrap: wrap; }
+
+@media (max-width: 900px) { .agente-chat .agente-msg.usuario { max-width: 88%; } }
+@media (prefers-reduced-motion: reduce) {
+  .selo-agente::before, .selo-agente .capacete, .agente-msg.chegou .agente-texto, .agente-msg.chegou .texto-ia > * { animation: none !important; }
+  .pensando-frase { animation: none; background: none; color: var(--texto-2); }
+  .explosao { display: none; }
+}

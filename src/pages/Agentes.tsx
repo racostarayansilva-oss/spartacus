@@ -10,7 +10,7 @@ import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gest
 import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
-import { Batalha, DURACAO_EXPLOSAO, Explosao } from '../components/Batalha';
+import { DURACAO_EXPLOSAO, Explosao, Pensando, SeloAgente } from '../components/ChatAgente';
 import { TextoIA } from '../components/TextoIA';
 import { UsoCota } from '../components/UsoCota';
 
@@ -125,21 +125,23 @@ export default function Agentes() {
             )}
             {msgs.map((m, i) => (
               <div key={i} className={`agente-msg ${m.papel}${chegou === id && i === msgs.length - 1 && m.papel === 'agente' ? ' chegou' : ''}`}>
-                {m.papel === 'agente' && <span className="agente-quem">{agente.nome}</span>}
+                {m.papel === 'agente' && <SeloAgente />}
                 <div className="agente-texto">{m.papel === 'agente' ? <>{chegou === id && i === msgs.length - 1 && <Explosao />}<TextoIA texto={m.texto} /></> : m.texto}</div>
               </div>
             ))}
-            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><Batalha nome={agente.nome} /></div>}
+            {carregando && <Pensando nome={agente.nome} />}
             {erro && <div className="erro">{erro}</div>}
           </div>
 
           <form className="agente-entrada" onSubmit={aoEnviar}>
-            <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Pergunte a ${agente.nome}…`}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(texto); } }} />
-            <div className="flex">
-              <button className="btn primario" disabled={!texto.trim() || carregando}><Icone nome="enviar" tamanho={14} /> Enviar</button>
-              {msgs.length > 0 && <button type="button" className="btn fantasma" onClick={() => setConversas((c) => ({ ...c, [id]: [] }))}>Nova conversa</button>}
+            <div className="agente-campo">
+              <textarea rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Pergunte a ${agente.nome}…`} aria-label={`Pergunta para ${agente.nome}`}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(texto); } }} />
+              <button className="agente-enviar" disabled={!texto.trim() || carregando} aria-label="Enviar" title="Enviar"><Icone nome="enviar" tamanho={17} /></button>
+            </div>
+            <div className="agente-rodape">
               <UsoCota recurso="ia" ocupado={carregando} />
+              {msgs.length > 0 && <button type="button" className="btn pequeno fantasma" onClick={() => setConversas((c) => ({ ...c, [id]: [] }))}>Nova conversa</button>}
             </div>
           </form>
         </section>
