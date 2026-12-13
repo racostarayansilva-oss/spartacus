@@ -7,6 +7,7 @@ import { api } from '../api';
 import { hoje } from '../lib/datas';
 import { AGENTES, agentePorId, IdAgente, MensagemAgente } from '../lib/agentes';
 import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gestao';
+import { useVoz } from '../lib/voz';
 import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
@@ -33,6 +34,15 @@ export default function Agentes() {
     return () => clearTimeout(t);
   }, [chegou]);
   const caixa = useRef<HTMLDivElement>(null);
+  // Pergunta por voz: a fala entra no campo, a pessoa confere e envia
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const voz = useVoz(setTexto);
+  useEffect(() => { if (voz.ouvindo && campo.current) campo.current.scrollTop = campo.current.scrollHeight; }, [texto, voz.ouvindo]);
+  const falar = () => {
+    voz.alternar(texto);
+    // No computador o cursor volta ao campo (Enter envia); no celular isso abriria o teclado
+    if (window.matchMedia('(pointer: fine)').matches) campo.current?.focus();
+  };
   const msgs = conversas[id] || [];
   // Resposta nova: mostra o começo dela (dá para ler de cima para baixo); pergunta nova: vai para o fim
   useEffect(() => {
@@ -73,6 +83,7 @@ export default function Agentes() {
   const enviar = async (pergunta: string) => {
     const q = pergunta.trim();
     if (!q || carregando) return;
+    voz.cancelar();
     const nova = [...msgs, { papel: 'usuario' as const, texto: q }];
     setConversas((c) => ({ ...c, [id]: nova }));
     setTexto(''); setErro(''); setCarregando(true);
@@ -137,11 +148,17 @@ export default function Agentes() {
           </div>
 
           <form className="agente-entrada" onSubmit={aoEnviar}>
-            <div className="agente-campo">
-              <textarea rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Pergunte a ${agente.nome}…`} aria-label={`Pergunta para ${agente.nome}`}
+            <div className={`agente-campo${voz.ouvindo ? ' ouvindo' : ''}`}>
+              <textarea ref={campo} rows={1} value={texto} onChange={(e) => { voz.cancelar(); setTexto(e.target.value); }} placeholder={voz.ouvindo ? 'Pode falar…' : `Pergunte a ${agente.nome}…`} aria-label={`Pergunta para ${agente.nome}`}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(texto); } }} />
+              <button type="button" className="agente-mic" onClick={falar} aria-pressed={voz.ouvindo} aria-label={voz.ouvindo ? 'Parar de ouvir' : 'Perguntar por voz'} title={voz.ouvindo ? 'Parar de ouvir' : 'Perguntar por voz'}><Icone nome="speak" tamanho={18} /></button>
               <button className="agente-enviar" disabled={!texto.trim() || carregando} aria-label="Enviar" title="Enviar"><Icone nome="enviar" tamanho={17} /></button>
             </div>
+            {(voz.ouvindo || voz.erro) && (
+              <p className={`agente-voz${voz.erro ? ' falhou' : ''}`} role="status">
+                {voz.erro || 'Ouvindo. Evite nomes e CPF: quem transcreve a voz é o serviço do navegador.'}
+              </p>
+            )}
             <div className="agente-rodape">
               <UsoCota recurso="ia" ocupado={carregando} />
               {msgs.length > 0 && <button type="button" className="btn pequeno fantasma" onClick={() => setConversas((c) => ({ ...c, [id]: [] }))}>Nova conversa</button>}

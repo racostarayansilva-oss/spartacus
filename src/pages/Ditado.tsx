@@ -1,34 +1,12 @@
 // Ditado: grava do microfone, transcreve com a API de voz do navegador (grátis) e, se a
 // equipe pedir, manda o texto para o Resumo Inteligente (IA do servidor) resumir.
-// Observação: a Web Speech API funciona no Chrome e no Edge. O Safari ainda não oferece.
 
 import { useEffect, useRef, useState } from 'react';
 import { Topo } from '../components/ui';
 import { Icone } from '../components/icones';
 import { UsoCota } from '../components/UsoCota';
 import { api } from '../api';
-
-// Tipos mínimos da Web Speech API (o TypeScript não traz por padrão)
-type ReconhecedorEvento = { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> };
-type ReconhecedorErro = { error: string };
-interface Reconhecedor {
-  continuous: boolean; interimResults: boolean; lang: string;
-  onresult: ((e: ReconhecedorEvento) => void) | null;
-  onerror: ((e: ReconhecedorErro) => void) | null;
-  onend: (() => void) | null;
-  start(): void; stop(): void;
-}
-
-function criarReconhecedor(): Reconhecedor | null {
-  const w = window as unknown as { SpeechRecognition?: new () => Reconhecedor; webkitSpeechRecognition?: new () => Reconhecedor };
-  const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-  if (!Ctor) return null;
-  const r = new Ctor();
-  r.continuous = true;
-  r.interimResults = true;
-  r.lang = 'pt-BR';
-  return r;
-}
+import { criarReconhecedor, mensagemErroVoz, Reconhecedor } from '../lib/voz';
 
 export default function Ditado() {
   const [suportado, setSuportado] = useState(true);
@@ -54,7 +32,7 @@ export default function Ditado() {
       if (acum) setTexto((t) => (t + ' ' + acum).trim());
       setParcial(incompleta);
     };
-    r.onerror = (e) => setErro(e.error === 'not-allowed' ? 'Você precisa liberar o microfone no navegador.' : `Erro: ${e.error}`);
+    r.onerror = (e) => setErro(mensagemErroVoz(e.error));
     r.onend = () => { setGravando(false); setParcial(''); };
     return () => { try { r.stop(); } catch { /* ignora */ } };
   }, []);

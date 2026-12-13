@@ -55,6 +55,17 @@
 .agente-enviar:hover:not(:disabled) { transform: scale(1.06); }
 .agente-enviar:disabled { opacity: .35; cursor: default; }
 .agente-enviar:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+/* Pergunta por voz: o botão fica cheio e pulsa enquanto ouve */
+.agente-mic { position: relative; flex: none; width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--texto-2); cursor: pointer; transition: background .15s, color .15s; }
+.agente-mic:hover { background: var(--primario-suave); color: var(--primario); }
+.agente-mic:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.agente-campo.ouvindo { border-color: var(--primario); }
+.ouvindo .agente-mic { background: var(--primario-suave); color: var(--primario); }
+.ouvindo .agente-mic::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--primario); border-radius: 50%; animation: mic-onda 1.4s ease-out infinite; pointer-events: none; }
+@keyframes mic-onda { from { opacity: .8; } to { opacity: 0; transform: scale(1.45); } }
+@media (prefers-reduced-motion: reduce) { .ouvindo .agente-mic::after { animation: none; } }
+.agente-voz { margin: 0; padding: 0 18px; font-size: 13px; color: var(--texto-2); }
+.agente-voz.falhou { color: var(--vermelho); }
 .agente-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; padding: 0 6px; flex-wrap: wrap; }
 
 @media (max-width: 900px) { .agente-chat .agente-msg.usuario { max-width: 88%; } }
