@@ -45,7 +45,8 @@ export interface ArquivoCliente {
   id: string; nome: string; tipo: string; tamanho: number;
   /** Caminho no balde "documentos": <escritorio>/<cliente>/<id>.<ext> */
   arquivo: string;
-  origem: 'modelo' | 'envio';
+  /** portal: o cliente enviou pelo portal e alguém da equipe conferiu */
+  origem: 'modelo' | 'envio' | 'portal';
   /** Nome do modelo, quando gerado pelo robô */
   modelo?: string;
   criadoEm: string; criadoPor?: string;

@@ -10,6 +10,7 @@ import {
   alertasDePrazo, automacaoLigada, compromissoDoEmailInss, eventosDaPessoa, gerarIcs, lerEmailInss, notificacoesDosAlertas,
   opcoesCalendarioDaConfig, relatorioEmTexto, relatorioSemanal,
 } from '../../src/lib/automacoes.js';
+import { type AcessoPortal, type EnvioPortal, faltamDoCliente, horaDeLembrar, textoDoPedido } from '../../src/lib/portal.js';
 import { CobrancaEscritorio, passoCobranca, textoAvisoAtraso } from '../../src/lib/cobranca.js';
 import {
   equipe, escritorio, EscritorioMonitor, escritoriosEmUso, gravarColecao, gravarEstado, lerColecao, lerConfig, lerEstado, lerIds, rest,
@@ -17,13 +18,13 @@ import {
 import { enderecoDoEscritorio, hojeBrasil } from '../monitor/rotinas.js';
 import { enviarEmail } from './correio.js';
 
-export type RotinaAutomacao = 'alertas' | 'relatorio' | 'cobranca' | 'gestao' | 'corretores';
+export type RotinaAutomacao = 'documentos' | 'alertas' | 'relatorio' | 'cobranca' | 'gestao' | 'corretores';
 type Resumo = Record<string, number | string | boolean | undefined>;
 
 const h = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Grava só as notificações que ainda não existem (o id fixo garante um aviso por pessoa e marco). */
-async function notificarNovas(eid: string, notificacoes: Notificacao[]): Promise<Notificacao[]> {
+export async function notificarNovas(eid: string, notificacoes: Notificacao[]): Promise<Notificacao[]> {
   if (!notificacoes.length) return [];
   const existentes = await lerIds('notificacoes', eid);
   const novas = notificacoes.filter((n) => !existentes.has(n.id));
@@ -131,6 +132,48 @@ export async function rodarCorretores(esc: EscritorioMonitor, hoje = hojeBrasil(
     if (ok) enviadas++; else falhas++;
   }
   return { corretores: msgs.length, enviadas, falhas };
+}
+
+// ---------- A11: documentos pedidos que ainda não chegaram ----------
+
+export async function rodarDocumentos(esc: EscritorioMonitor, hoje = hojeBrasil()): Promise<Resumo> {
+  const config = await lerConfig(esc.id);
+  if (!automacaoLigada(config, 'lembreteDocumentos')) return { desligado: true };
+  const acessos: AcessoPortal[] = ((await rest(`portal_acessos?select=*&escritorio_id=eq.${esc.id}&pedido_em=not.is.null&limit=1000`)) || [])
+    .filter((a: AcessoPortal) => horaDeLembrar(a, hoje));
+  if (!acessos.length) return { lembretes: 0 };
+  const direto = automacaoLigada(config, 'lembreteDireto');
+  const [clientes, pessoas] = await Promise.all([lerColecao<Cliente>('clientes', esc.id), equipe(esc.id)]);
+  let aoCliente = 0, aEquipe = 0;
+  for (const a of acessos) {
+    const c = clientes.find((x) => x.id === a.cliente_id);
+    if (!c) continue;
+    const envios: EnvioPortal[] = (await rest(`portal_envios?select=*&escritorio_id=eq.${esc.id}&cliente_id=eq.${encodeURIComponent(c.id)}`)) || [];
+    const faltam = faltamDoCliente(c, envios);
+    if (!faltam.length) continue;
+    // Grava antes de enviar: se o servidor cair no meio, o cliente não recebe duas vezes
+    await rest(`portal_acessos?token=eq.${a.token}&escritorio_id=eq.${esc.id}`, {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ pedido_em: `${hoje}T12:00:00Z`, pedidos: a.pedidos + 1 }),
+    });
+    let enviado = false;
+    if (direto) {
+      const texto = textoDoPedido({ nome: c.nome, escritorio: esc.nome, faltam, link: `${enderecoDoEscritorio(esc)}/portal#${a.token}`, lembrete: true });
+      const numero = String(c.telefone || '').replace(/\D/g, '');
+      if (esc.whatsapp?.instancia && numero.length >= 10) {
+        enviado = await enviarWhatsapp(texto, { instancia: esc.whatsapp.instancia, destino: numero.length <= 11 ? `55${numero}` : numero }).catch(() => false);
+      }
+      if (!enviado && c.email) enviado = await enviarEmail({ para: [c.email], nomeRemetente: esc.nome, assunto: 'Documentos que faltam para o seu caso', texto }).catch(() => false);
+    }
+    if (enviado) { aoCliente++; continue; }
+    const resp = pessoas.filter((p) => p.auth_id === c.responsavelId);
+    await notificarNovas(esc.id, (resp.length ? resp : pessoas.filter((p) => p.papel === 'advogado')).map((p) => ({
+      id: `documentos-${c.id}-${hoje}-${p.auth_id}`, paraId: p.auth_id, deId: 'sistema', tipo: 'aviso' as const, tarefaId: '',
+      tarefaTitulo: `Lembrar o cliente dos documentos: ${c.nome}`.slice(0, 160), trecho: `Pedidos e ainda não recebidos: ${faltam.join('; ')}.`.slice(0, 300),
+      link: `/clientes?cliente=${encodeURIComponent(c.id)}`, em: new Date().toISOString(), lida: false,
+    })));
+    aEquipe++;
+  }
+  return { lembretes: aoCliente + aEquipe, aoCliente, aEquipe };
 }
 
 /** API do relatório de gestão: outro sistema lê com a chave do escritório (Gestão → API). */
@@ -284,7 +327,7 @@ export async function executarAutomacao(rotina: RotinaAutomacao): Promise<void> 
     for (const esc of await escritoriosEmUso()) {
       const inicio = new Date().toISOString();
       try {
-        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : rotina === 'gestao' ? await rodarGestao(esc) : rotina === 'corretores' ? await rodarCorretores(esc) : await rodarRelatorio(esc);
+        const resumo = rotina === 'alertas' ? await rodarAlertas(esc) : rotina === 'gestao' ? await rodarGestao(esc) : rotina === 'corretores' ? await rodarCorretores(esc) : rotina === 'documentos' ? await rodarDocumentos(esc) : await rodarRelatorio(esc);
         await gravarEstado(esc.id, `auto-${rotina}`, { situacao: 'ok', inicio, fim: new Date().toISOString(), origem: 'agenda', resumo });
       } catch (e: any) {
         const erro = String(e?.message || e).slice(0, 300);

@@ -32,11 +32,16 @@ export interface ConfigAutomacoes {
   mensagensCorretores?: boolean;
   /** Aviso de CNIS a consultar antes da audiência */
   alertaCnis?: boolean;
+  /** A11: lembra, a cada 5 dias, dos documentos já pedidos ao cliente que ainda não chegaram */
+  lembreteDocumentos?: boolean;
+  /** A11: o lembrete vai direto ao cliente (WhatsApp do escritório ou e-mail), sem passar pela equipe */
+  lembreteDireto?: boolean;
 }
 
 export const AUTOMACOES_PADRAO: Required<ConfigAutomacoes> = {
   prazoAutomatico: true, alertasPrazo: true, emailInss: true, relatorioSemanal: true, roteiroAoCriarProcesso: false,
   relatorioGestao: true, mensagensCorretores: false, alertaCnis: true,
+  lembreteDocumentos: true, lembreteDireto: false,
 };
 
 export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: string; texto: string }> = {
@@ -71,6 +76,14 @@ export const DESCRICAO_AUTOMACOES: Record<keyof ConfigAutomacoes, { titulo: stri
   alertaCnis: {
     titulo: 'CNIS antes da audiência',
     texto: 'Quando faltam 3 dias para a audiência e o CNIS do cliente ainda não foi conferido nessa janela, o responsável pelo processo recebe um aviso no sino.',
+  },
+  lembreteDocumentos: {
+    titulo: 'Lembrete de documentos pendentes',
+    texto: 'Depois que a equipe pede os documentos pelo portal do cliente (no dossiê), o responsável é avisado a cada 5 dias, até 3 vezes, enquanto faltar algum. Os arquivos que já chegaram e esperam conferência não contam como falta.',
+  },
+  lembreteDireto: {
+    titulo: 'Lembrete de documentos direto ao cliente',
+    texto: 'O lembrete acima vai sozinho para o cliente, pelo WhatsApp do escritório ou por e-mail, sem alguém conferir antes. Sem nenhum dos dois configurado, continua indo para o responsável.',
   },
 };
 

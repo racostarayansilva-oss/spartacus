@@ -4,6 +4,7 @@ import { NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom'
 import Inicio from './pages/Inicio';
 import { Privacidade, Termos } from './pages/Legal';
 import Contratar from './pages/Contratar';
+import Portal from './pages/Portal';
 import { Capacete, Icone, LogoSpartacus } from './components/icones';
 import { alterar, MODO_NUVEM, useBanco, usuarioAtual } from './store';
 import { sair, useNuvem } from './nuvem';
@@ -56,6 +57,8 @@ export default function App() {
   if (pathname === '/termos') return <Termos />;
   if (pathname === '/privacidade') return <Privacidade />;
   if (pathname === '/contratar') return <Contratar />;
+  // Portal do cliente do escritório: sem login; o link secreto vem depois do "#"
+  if (pathname === '/portal') return <Portal />;
   // Página inicial pública: em /inicio sempre (inclusive logado e no modo de testes)
   if (pathname === '/inicio') return <Inicio destinoEntrar="/" logado={!MODO_NUVEM || n.fase === 'pronto'} />;
   if (MODO_NUVEM) {

@@ -8,6 +8,8 @@ O que o Spartacus faz sozinho usando só o que já existe: banco, servidor próp
 | A2 Alertas | Aviso no sino em D-5, D-2 e D-0 dos prazos judiciais e do INSS. No D-0 também vão para os administradores. Também por e-mail, se houver SMTP. | Servidor, às 7h30 |
 | A5 Meu INSS | Um e-mail do INSS no endereço gerado do cliente é lido assim: exigência → prazo de 30 dias corridos; indeferimento → recurso ao CRPS em 30 dias; perícia ou avaliação com data → compromisso. O responsável é avisado. Na tela de e-mails aparece o rótulo e o botão "Lançar na agenda". | Ao receber o e-mail (servidor) |
 | A6 Roteiros | Atividades-padrão por tipo de caso (BPC idoso e deficiente, aposentadorias, salário-maternidade, incapacidade, pensão e geral). Botão "Aplicar roteiro" na ficha do processo. Opcionalmente, o processo novo já nasce com o roteiro. | Navegador |
+| A10 Portal do cliente | Link secreto por cliente (`/portal#<token>`), criado no dossiê. O cliente confirma CPF e data de nascimento (8 tentativas a cada 15 min) e vê a fase do processo em linguagem simples, audiências e perícias marcadas e os documentos. Não vê anotações, resultado de decisão nem prazos internos. | Servidor (`server/portal.ts`) |
+| A11 Documentos | O cliente envia foto ou PDF pelo portal; o arquivo fica "a conferir" no dossiê, e a equipe aceita (dá baixa no documento) ou pede de novo. Depois do primeiro pedido, lembrete a cada 5 dias, até 3 vezes: ao responsável (padrão) ou direto ao cliente, por WhatsApp ou e-mail (opção em Automações). | Servidor, dias úteis às 10h |
 | A14 RPV | Já existia: `src/lib/honorarios.ts`. | — |
 | A15 Agenda no celular | Link pessoal em iCalendar (`/api/agenda/<token>.ics`) com os prazos, audiências e atividades da pessoa. Assina no Google Agenda, Outlook ou iPhone. O link pode ser desativado. | Servidor próprio |
 | A16 Relatório da semana | Prazos dos próximos 7 dias, atividades atrasadas por pessoa, processos parados há mais de 60 dias e financeiro. Fica em Automações (só administradores). Às segundas, às 8h, vai para o sino e por e-mail. | Servidor e navegador |
@@ -19,7 +21,6 @@ O que o Spartacus faz sozinho usando só o que já existe: banco, servidor próp
 
 **Ainda não feitos:**
 - A12, que depende de validação jurídica.
-- A10/A11 (portal do cliente).
 
 ## Ligar no servidor
 

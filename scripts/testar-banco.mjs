@@ -303,4 +303,24 @@ try { await como(A, `insert into conversas_ia (agente, auth_id) values ('atena',
 ok(/row-level security/.test(erro || ''), 'conversas: ninguém grava em nome de outra pessoa');
 ok((await como(C, `delete from conversas_ia where id = $1 returning id`, [CONV])).rows.length === 1, 'conversas: a pessoa apaga a própria');
 
+// Portal do cliente: a equipe cria o link e confere; só o servidor registra envios; nada cruza escritórios
+const tk = (await como(C, `insert into portal_acessos (cliente_id) values ('cli1') returning token, escritorio_id`)).rows[0];
+ok(/^[0-9a-f]{64}$/.test(tk.token) && tk.escritorio_id === e1, 'portal: a equipe cria o link do cliente');
+ok((await como(B, `select token from portal_acessos`)).rows.length === 0 && (await como(X, `select token from portal_acessos`)).rows.length === 0, 'portal: outro escritório e quem está pendente não veem o link');
+ok(await negado(`insert into portal_envios (escritorio_id, cliente_id, nome, tipo, tamanho, arquivo) values ($1, 'cli1', 'a', 'b', 1, 'c')`, [e1]), 'portal: a equipe não registra envio no lugar do cliente');
+await db.exec('set role service_role');
+const env1 = (await db.query(`insert into portal_envios (escritorio_id, cliente_id, nome, tipo, tamanho, arquivo) values ($1, 'cli1', 'rg.jpg', 'image/jpeg', 10, 'x') returning id`, [e1])).rows[0].id;
+await db.exec('reset role');
+ok((await como(B, `update portal_envios set situacao = 'aceito' returning id`)).rows.length === 0, 'portal: outro escritório não confere');
+ok(await negado(`update portal_envios set arquivo = 'outro'`) && await negado(`delete from portal_envios`), 'portal: a equipe não troca nem apaga o registro do envio');
+await db.query(`update escritorios set somente_leitura = true where id = $1`, [e1]);
+ok((await como(C, `update portal_envios set situacao = 'aceito' where id = $1 returning id`, [env1])).rows.length === 0, 'portal: em só leitura não confere');
+await db.query(`update escritorios set somente_leitura = false where id = $1`, [e1]);
+ok((await como(C, `update portal_envios set situacao = 'aceito' where id = $1 returning id`, [env1])).rows.length === 1, 'portal: a equipe confere o envio');
+await db.exec('set role anon');
+let semLogin = 0;
+for (const t of ['portal_acessos', 'portal_envios', 'conversas_ia']) { try { await db.query(`select 1 from ${t}`); } catch (e) { if (/permission denied/.test(e.message)) semLogin++; } }
+await db.exec('reset role');
+ok(semLogin === 3, 'portal e conversas: ninguém lê sem login');
+
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

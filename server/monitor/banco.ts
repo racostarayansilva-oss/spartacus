@@ -22,6 +22,19 @@ export async function rest(caminho: string, init: RequestInit = {}): Promise<any
   return texto ? JSON.parse(texto) : null;
 }
 
+const caminhoStorage = (balde: string, caminho: string) => `${url()}/storage/v1/object/${balde}/${caminho.split('/').map(encodeURIComponent).join('/')}`;
+
+/** Guarda um arquivo no armazenamento privado. O caminho começa sempre pelo id do escritório. */
+export async function guardarArquivo(balde: string, caminho: string, conteudo: Buffer, tipo: string) {
+  const r = await fetch(caminhoStorage(balde, caminho), { method: 'POST', headers: cabecalhos({ 'Content-Type': tipo }), body: new Uint8Array(conteudo), signal: AbortSignal.timeout(60_000) });
+  if (!r.ok) throw new Error(`Armazenamento ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
+export async function apagarArquivo(balde: string, caminho: string) {
+  const r = await fetch(caminhoStorage(balde, caminho), { method: 'DELETE', headers: cabecalhos(), signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`Armazenamento ${r.status} ao apagar`);
+}
+
 const uuid = /^[0-9a-f-]{36}$/i;
 function filtro(eid: string): string {
   if (!uuid.test(eid)) throw new Error('Escritório inválido.');

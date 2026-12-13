@@ -694,6 +694,52 @@ create policy agenda_propria on agenda_links for all to authenticated
   using (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe())
   with check (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe());
 
+-- 7d. Portal do cliente (A10) e pedido de documentos (A11). O cliente não tem login: entra por um link secreto e
+-- confirma CPF e data de nascimento no servidor, que lê e grava com a chave secreta. A equipe cria e desativa o link
+-- e confere o que chegou. Nenhuma destas tabelas é lida sem login.
+create table if not exists public.portal_acessos (
+  token text primary key default (replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')),
+  escritorio_id uuid not null default meu_escritorio() references escritorios(id) on delete cascade,
+  cliente_id text not null,
+  criado_em timestamptz not null default now(),
+  ultimo_acesso timestamptz,
+  -- Último pedido de documentos ao cliente e quantos já foram feitos (os lembretes param depois do 4º)
+  pedido_em timestamptz,
+  pedidos int not null default 0,
+  unique (escritorio_id, cliente_id)
+);
+alter table portal_acessos enable row level security;
+drop policy if exists portal_equipe on portal_acessos;
+create policy portal_equipe on portal_acessos for all to authenticated
+  using (escritorio_id = meu_escritorio() and eh_equipe())
+  with check (escritorio_id = meu_escritorio() and eh_equipe());
+
+create table if not exists public.portal_envios (
+  id uuid primary key default gen_random_uuid(),
+  escritorio_id uuid not null references escritorios(id) on delete cascade,
+  cliente_id text not null,
+  documento_id text,
+  documento_nome text not null default '',
+  nome text not null,
+  tipo text not null,
+  tamanho int not null,
+  arquivo text not null,
+  situacao text not null default 'conferir' check (situacao in ('conferir', 'aceito', 'recusado')),
+  motivo text,
+  enviado_em timestamptz not null default now(),
+  conferido_em timestamptz,
+  conferido_por uuid
+);
+create index if not exists portal_envios_cliente on portal_envios (escritorio_id, cliente_id, enviado_em desc);
+alter table portal_envios enable row level security;
+drop policy if exists envios_ler on portal_envios;
+create policy envios_ler on portal_envios for select to authenticated
+  using (escritorio_id = meu_escritorio() and eh_equipe());
+drop policy if exists envios_conferir on portal_envios;
+create policy envios_conferir on portal_envios for update to authenticated
+  using (escritorio_id = meu_escritorio() and eh_equipe() and escritorio_gravavel())
+  with check (escritorio_id = meu_escritorio() and eh_equipe());
+
 -- 8. Permissões da API --------------------------------------------------------------------------
 -- 8b. Contratação pelo site (Asaas) ---------------------------------------------------------------
 -- Quem contrata preenche o formulário público; o servidor cria o cliente e a assinatura no Asaas e guarda
@@ -799,6 +845,10 @@ do $$ begin
     grant execute on function public.reservar_uso(uuid, text, uuid, text, int), public.uso_do_mes(uuid) to service_role;
   end if;
 end $$;
+
+-- Portal do cliente: só o servidor registra o que o cliente enviou; a equipe só confere (situação e motivo).
+revoke insert, update, delete on table public.portal_envios from anon, authenticated;
+grant update (situacao, motivo, conferido_em, conferido_por) on table public.portal_envios to authenticated;
 
 -- 9. Arquivos do escritório (Supabase Storage) ---------------------------------------------------
 -- Baldes privados, uma pasta por escritório (o 1º nível do caminho é o id do escritório):

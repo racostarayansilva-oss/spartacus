@@ -663,3 +663,7 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .lista li.gargalo, .gargalo { display: grid; justify-content: stretch; text-align: left; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .lista li.gargalo.erro-juridico, .gargalo.erro-juridico { grid-template-columns: 84px minmax(0, 1fr); }
 .gargalo-detalhe { display: block; font-size: 12px; margin-top: 2px; }
+
+/* Conferência do que o cliente enviou pelo portal */
+.envio-previa { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: 1px solid var(--borda); background: var(--superficie-2); }
+iframe.envio-previa { height: 60vh; }

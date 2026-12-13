@@ -107,6 +107,7 @@ export function Privacidade() {
           <tr><td>E-mail e senha dos usuários; registros de acesso</td><td>Login, segurança e prevenção de fraude</td><td>Execução de contrato (art. 7º, V) e legítimo interesse (art. 7º, IX); guarda de registros (Marco Civil, art. 15)</td></tr>
           <tr><td>Dados dos clientes dos escritórios</td><td>Prestar o serviço ao escritório (organização de clientes, processos e documentos)</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
           <tr><td>Conversas dos usuários com os agentes de IA (perguntas e respostas)</td><td>Histórico, para a própria pessoa reler e continuar a conversa; só ela tem acesso pelo sistema</td><td>Execução de contrato (art. 7º, V)</td></tr>
+          <tr><td>Portal do cliente: CPF e data de nascimento (conferidos na entrada), documentos enviados e data do último acesso</td><td>Permitir que o cliente do escritório acompanhe o caso e envie documentos</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
           <tr><td>Registros das consultas por CPF (quem, quando, CPF mascarado)</td><td>Auditoria e prova do uso legítimo</td><td>Legítimo interesse e cumprimento de obrigação (art. 7º, II e IX; art. 37)</td></tr>
         </tbody>
       </table>
@@ -137,7 +138,7 @@ export function Privacidade() {
       <p>Conexões cifradas (HTTPS), dados de cada escritório isolados por regras de acesso no banco, permissões por papel (administrador, equipe, cliente), limite de requisições, registro das consultas sensíveis e cópias de segurança diárias. Em caso de incidente de segurança que possa causar risco relevante, avisamos os escritórios afetados e a ANPD, na forma do art. 48.</p>
 
       <h2>6. Cookies e armazenamento no navegador</h2>
-      <p>Usamos apenas o armazenamento do navegador necessário para manter o login e preferências da tela. Não usamos cookies de publicidade nem rastreadores de terceiros.</p>
+      <p>Usamos apenas o armazenamento do navegador necessário para manter o login (inclusive a entrada no portal do cliente) e preferências da tela. Não usamos cookies de publicidade nem rastreadores de terceiros.</p>
 
       <h2>7. Direitos do titular</h2>
       <p>O titular pode pedir confirmação do tratamento, acesso, correção, anonimização, portabilidade, eliminação, informação sobre compartilhamentos e revisão de decisões automatizadas (LGPD, art. 18). Se você é cliente de um escritório que usa o {EMPRESA.produto}, faça o pedido ao escritório (controlador); nós o apoiamos no atendimento. Para os dados que controlamos, escreva para o encarregado.</p>

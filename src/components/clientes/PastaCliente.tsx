@@ -85,7 +85,7 @@ export function PastaCliente({ c }: { c: Cliente }) {
               <span style={{ minWidth: 0 }}>
                 <button className="link-arquivo" onClick={() => baixar(a)} disabled={ocupado === a.id} title="Baixar">{a.nome}</button>
                 <div className="mudo" style={{ fontSize: 12 }}>
-                  {rotuloTipo(a.tipo)} · {tamanho(a.tamanho)} · {a.origem === 'modelo' ? `gerado pelo robô${a.modelo ? ` (${a.modelo})` : ''}` : 'enviado'} · {formatar(a.criadoEm.slice(0, 10))}{a.criadoPor ? ` · ${a.criadoPor}` : ''}
+                  {rotuloTipo(a.tipo)} · {tamanho(a.tamanho)} · {a.origem === 'modelo' ? `gerado pelo robô${a.modelo ? ` (${a.modelo})` : ''}` : a.origem === 'portal' ? 'enviado pelo cliente' : 'enviado'} · {formatar(a.criadoEm.slice(0, 10))}{a.criadoPor ? ` · ${a.criadoPor}` : ''}
                 </div>
               </span>
               <span className="flex" style={{ gap: 4 }}>

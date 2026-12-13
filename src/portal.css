@@ -1,0 +1,35 @@
+/* Portal do cliente (pages/Portal.tsx): uma coluna, letras e botões grandes. Muita gente abre num celular simples. */
+.portal { min-height: 100vh; display: flex; flex-direction: column; background: var(--fundo, #f6f2ea); color: var(--texto); font-size: 17px; line-height: 1.5; }
+.portal-topo { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: #120d0d; color: #fff; }
+.portal-topo img { width: 38px; height: 38px; object-fit: contain; }
+.portal-topo b { flex: 1; min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+.portal-topo button { padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .4); background: none; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.portal main { width: 100%; max-width: 620px; margin: 0 auto; padding: 20px 16px 32px; display: grid; gap: 16px; flex: 1; align-content: start; }
+.portal h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+.portal h2 { margin: 0; font-size: 20px; }
+.portal p { margin: 0; }
+.portal ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.portal-ola { padding: 4px 2px 0; }
+.portal-espera { padding: 40px 0; text-align: center; }
+.portal-cartao { display: grid; gap: 14px; padding: 20px 18px; background: var(--superficie); border: 1px solid var(--borda); }
+.portal-cartao.destaque { border: 2px solid var(--destaque); }
+.portal-cartao.destaque li { display: grid; padding: 4px 0; }
+.portal-entrada { margin-top: 12px; }
+.portal-entrada label { display: grid; gap: 6px; font-weight: 600; }
+.portal-entrada input { width: 100%; min-height: 54px; padding: 10px 14px; border: 1px solid var(--texto-3); background: #fff; color: #120d0d; font: inherit; font-size: 20px; }
+.portal-btn { min-height: 50px; padding: 10px 20px; border: 1px solid var(--primario); background: var(--primario); color: var(--sobre-primario); font: inherit; font-weight: 600; cursor: pointer; }
+.portal-btn.claro { background: transparent; color: var(--primario); }
+.portal-btn:disabled { opacity: .55; cursor: default; }
+.portal-btn:focus-visible, .portal input:focus-visible, .portal-topo button:focus-visible { outline: 3px solid var(--destaque); outline-offset: 2px; }
+.portal-docs li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--borda); }
+.portal-docs li > div { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.portal-docs .portal-btn { flex: none; }
+.portal-situacao { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--texto-2); }
+.falta .portal-situacao, .reenviar .portal-situacao { color: var(--vermelho); font-weight: 600; }
+.recebido .portal-situacao { color: var(--verde); }
+.portal-erro { color: var(--vermelho); font-weight: 600; }
+.portal-ok { color: var(--verde); font-weight: 600; }
+.portal-processo { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.portal-processo small { font-size: 14px; color: var(--texto-2); overflow-wrap: anywhere; }
+.portal-rodape { padding: 16px; text-align: center; font-size: 14px; }
+.portal-rodape a { color: var(--texto-2); }

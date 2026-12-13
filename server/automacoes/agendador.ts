@@ -12,6 +12,7 @@ const AGENDA: [RotinaAutomacao, number, number, number[] | null][] = [
   ['relatorio', 8, 0, [1]],
   ['corretores', 8, 30, [1, 4]],
   ['cobranca', 9, 0, null],
+  ['documentos', 10, 0, [1, 2, 3, 4, 5]],
   ['gestao', 18, 0, [1, 2, 3, 4, 5]],
 ];
 const SEMANA = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -46,6 +47,6 @@ export function iniciarAutomacoes() {
     console.log('[automacoes] desligadas (falta SUPABASE_SECRET_KEY ou AUTOMACOES_ATIVAS=0)');
     return;
   }
-  console.log(`[automacoes] ligadas: alertas de prazo e CNIS às 7h30, relatório às segundas 8h, corretores seg/qui 8h30, cobrança às 9h, gestão nos dias úteis às 18h; e-mail ${correioConfigurado() ? 'ligado' : 'desligado (sem SMTP_HOST)'}`);
+  console.log(`[automacoes] ligadas: alertas de prazo e CNIS às 7h30, relatório às segundas 8h, corretores seg/qui 8h30, cobrança às 9h, documentos pendentes nos dias úteis às 10h, gestão nos dias úteis às 18h; e-mail ${correioConfigurado() ? 'ligado' : 'desligado (sem SMTP_HOST)'}`);
   setInterval(verificar, 60_000).unref();
 }

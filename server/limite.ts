@@ -7,6 +7,8 @@ export interface Regra { nome: string; maximo: number; janelaMs: number }
 /** Da mais específica para a mais geral: a primeira que casar com o caminho vale (além da geral). */
 export const REGRAS: [RegExp, Regra][] = [
   [/^contratar$/, { nome: 'contratar', maximo: 5, janelaMs: 10 * 60_000 }],
+  [/^portal\/enviar$/, { nome: 'portal-envio', maximo: 30, janelaMs: 5 * 60_000 }],
+  [/^portal\//, { nome: 'portal', maximo: 40, janelaMs: 60_000 }],
   [/^cpf$/, { nome: 'cpf', maximo: 10, janelaMs: 60_000 }],
   [/^(documentos\/pdf$|pdf\/)/, { nome: 'pdf', maximo: 10, janelaMs: 60_000 }],
   [/^ia\//, { nome: 'ia', maximo: 20, janelaMs: 60_000 }],

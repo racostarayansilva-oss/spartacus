@@ -5,6 +5,7 @@ import type { Banco, Beneficio, Cliente, DocumentoDossie } from '../store';
 import { formatarCpf } from './cpf';
 import { DataISO, diasEntre, formatar, idade, somarAnos } from './datas';
 import { CABECALHO, escaparHtml } from './modelos';
+import { ehOpcional } from './opcional';
 import { IDADE_BPC, IDADE_RURAL, Sexo } from './triagem';
 
 const IDENTIDADE = 'RG e CPF';
@@ -20,9 +21,6 @@ const CARNES = 'Carnês ou guias de contribuição (se tiver)';
 // Opcionais: entram na lista para lembrar, mas não contam como "faltando"
 const LAUDOS = 'Laudos médicos (se tiver)';
 const INDEFERIMENTO = 'Carta de indeferimento do INSS (se for ação judicial)';
-
-/** Documento que só é pedido em alguns casos: "(se tiver)", "(se rural)", "(se for ação judicial)"… */
-const OPCIONAL = /\(se [^)]*\)/i;
 
 export const BENEFICIOS: Record<Beneficio, { rotulo: string; documentos: string[] }> = {
   aposentadoria_rural: { rotulo: 'Aposentadoria por idade rural', documentos: [IDENTIDADE, CERTIDAO, RESIDENCIA, CTPS, CNIS, RURAL, AUTODECLARACAO, LAUDOS, INDEFERIMENTO] },
@@ -40,8 +38,7 @@ export function documentosPadrao(beneficio: Beneficio | undefined, novoId: () =>
   return (beneficio ? BENEFICIOS[beneficio].documentos : []).map((nome) => ({ id: novoId(), nome, entregue: false }));
 }
 
-/** Opcional pelo nome; vale também para listas antigas e documentos adicionados à mão. */
-export const ehOpcional = (d: Pick<DocumentoDossie, 'nome'>) => OPCIONAL.test(d.nome);
+export { ehOpcional };
 
 /** Obrigatórios ainda não entregues (os opcionais não contam). */
 export const pendentes = (c: Pick<Cliente, 'documentos'>) => (c.documentos ?? []).filter((d) => !d.entregue && !ehOpcional(d));

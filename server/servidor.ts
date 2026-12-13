@@ -12,6 +12,7 @@ import { bancoMonitorConfigurado } from './monitor/banco.js';
 import { atenderMonitor } from './monitor/rotas.js';
 import { ipDoCliente, Limitador, regrasDoCaminho } from './limite.js';
 import { ehSitePublico, robots, sitemap } from './seo.js';
+import { atenderPortal } from './portal.js';
 import { contratar, webhookAsaas } from './integracoes/asaas.js';
 
 // Uma promessa rejeitada sem tratamento não pode derrubar o servidor de todos os escritórios
@@ -106,7 +107,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   url.searchParams.forEach((v, k) => (query[k] = v));
   let corpo: any;
   try {
-    corpo = ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : await lerCorpo(req, url.pathname.startsWith('/api/pdf/') ? LIMITE_CORPO_PDF : LIMITE_CORPO);
+    corpo = ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : await lerCorpo(req, url.pathname.startsWith('/api/pdf/') || url.pathname === '/api/portal/enviar' ? LIMITE_CORPO_PDF : LIMITE_CORPO);
   } catch (e: any) {
     return json(res, e.status || 400, { erro: e.message });
   }
@@ -130,6 +131,16 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (e instanceof ErroApi) return json(res, e.status, { erro: e.message });
       console.error(`[${caminho}]`, e);
       return json(res, 500, { erro: caminho === 'contratar' ? 'Não foi possível concluir a contratação agora. Tente de novo em instantes.' : 'Erro interno' });
+    }
+  }
+  // Portal do cliente: sem login; o link secreto, o CPF e a data de nascimento são conferidos lá dentro
+  if (req.method === 'POST' && caminho.startsWith('portal/')) {
+    try {
+      return json(res, 200, await atenderPortal(caminho.slice('portal/'.length), corpo));
+    } catch (e: any) {
+      if (e instanceof ErroApi) return json(res, e.status, { erro: e.message });
+      console.error(`[${caminho}]`, e);
+      return json(res, 500, { erro: 'Não deu certo agora. Tente de novo em instantes.' });
     }
   }
   const monitor = await atenderMonitor(req.method || 'GET', caminho, String(req.headers['authorization'] || ''), corpo);
