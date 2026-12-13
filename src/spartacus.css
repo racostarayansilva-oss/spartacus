@@ -644,6 +644,25 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .agente-msg.usuario .agente-texto { background: var(--primario-suave); border-color: transparent; }
 .agente-quem { font-size: 12px; font-weight: 600; color: var(--primario); }
 .agente-texto { white-space: pre-wrap; line-height: 1.55; font-size: 14px; padding: 10px 14px; border: 1px solid var(--borda); border-radius: var(--raio-lg); background: var(--superficie-2); }
+.texto-ia { white-space: normal; }
+.texto-ia > * { margin: 0 0 10px; }
+.texto-ia > :last-child { margin-bottom: 0; }
+.texto-ia p, .texto-ia li > div { white-space: pre-line; overflow-wrap: anywhere; }
+.texto-ia h4 { margin-top: 16px; font-size: 14.5px; font-weight: 700; color: var(--texto-forte); }
+.texto-ia > h4:first-child { margin-top: 0; }
+.texto-ia strong { color: var(--texto-forte); font-weight: 650; }
+.texto-ia ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+.texto-ia li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.texto-ia-marca { min-width: 12px; color: var(--primario); font-weight: 600; }
+.texto-ia blockquote { padding-left: 12px; border-left: 3px solid var(--borda); color: var(--texto-2); }
+.texto-ia hr { border: 0; border-top: 1px solid var(--borda); }
+.texto-ia table { font-size: 13px; }
+.digitando { display: flex; gap: 5px; align-self: flex-start; padding: 14px 16px; }
+.digitando i { width: 6px; height: 6px; border-radius: 50%; background: var(--texto-2); animation: digitando 1.2s infinite ease-in-out; }
+.digitando i:nth-child(2) { animation-delay: .15s; }
+.digitando i:nth-child(3) { animation-delay: .3s; }
+@keyframes digitando { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .digitando i { animation: none; opacity: .6; } }
 .agente-entrada { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--borda); padding-top: 14px; }
 .agente-entrada textarea { width: 100%; resize: vertical; }
 @media (max-width: 900px) { .agentes-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } .agente-msg { max-width: 100%; } }

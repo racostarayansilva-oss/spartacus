@@ -10,6 +10,7 @@ import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gest
 import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
+import { TextoIA } from '../components/TextoIA';
 import { UsoCota } from '../components/UsoCota';
 
 export default function Agentes() {
@@ -22,9 +23,17 @@ export default function Agentes() {
   const [processoId, setProcessoId] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
-  const fim = useRef<HTMLDivElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
   const msgs = conversas[id] || [];
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, carregando]);
+  // Resposta nova: mostra o começo dela (dá para ler de cima para baixo); pergunta nova: vai para o fim
+  useEffect(() => {
+    const c = caixa.current;
+    if (!c) return;
+    const respostas = c.querySelectorAll<HTMLElement>('.agente-msg.agente');
+    const ultima = respostas[respostas.length - 1];
+    const respondeu = !carregando && !erro && msgs[msgs.length - 1]?.papel === 'agente';
+    c.scrollTop = respondeu && ultima ? c.scrollTop + ultima.getBoundingClientRect().top - c.getBoundingClientRect().top : c.scrollHeight;
+  }, [id, msgs.length, carregando, erro]);
 
   // Contexto: Hermes recebe o panorama; os demais, o processo escolhido (sem nome nem CPF do cliente)
   const contexto = useMemo(() => {
@@ -99,7 +108,7 @@ export default function Agentes() {
             ) : <span className="etiqueta azul">Lê o panorama da equipe e dos corretores</span>}
           </header>
 
-          <div className="agente-mensagens" aria-live="polite">
+          <div className="agente-mensagens" ref={caixa} aria-live="polite">
             {!msgs.length && (
               <div className="agente-sugestoes">
                 {agente.sugestoes.map((s) => <button key={s} className="btn pequeno" onClick={() => void enviar(s)}>{s}</button>)}
@@ -108,12 +117,11 @@ export default function Agentes() {
             {msgs.map((m, i) => (
               <div key={i} className={`agente-msg ${m.papel}`}>
                 {m.papel === 'agente' && <span className="agente-quem">{agente.nome}</span>}
-                <div className="agente-texto">{m.texto}</div>
+                <div className="agente-texto">{m.papel === 'agente' ? <TextoIA texto={m.texto} /> : m.texto}</div>
               </div>
             ))}
-            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><div className="agente-texto mudo">Pensando…</div></div>}
+            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><div className="agente-texto digitando" role="status" aria-label={`${agente.nome} está escrevendo`}><i /><i /><i /></div></div>}
             {erro && <div className="erro">{erro}</div>}
-            <div ref={fim} />
           </div>
 
           <form className="agente-entrada" onSubmit={aoEnviar}>
