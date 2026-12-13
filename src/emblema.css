@@ -1,0 +1,14 @@
+/* Emblemas dos agentes (components/Emblema.tsx): moeda escura com relevo em ouro. Cada divindade tem um tom. */
+.emblema { --tom: #4a1618; --fundo-moeda: #1a1010; position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; color: #d9b678; }
+.emblema:not(.emblema-marca) { background: radial-gradient(circle at 35% 28%, var(--tom), var(--fundo-moeda) 78%); box-shadow: inset 0 0 0 1.5px #c6a064, inset 0 0 0 3px rgba(18, 13, 13, .75), inset 0 0 0 3.6px rgba(198, 160, 100, .45); }
+.emblema svg { width: 74%; height: 74%; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .55)); }
+.emblema .vazado { fill: var(--fundo-moeda); }
+.emblema .traco { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+.emblema-seshat { --tom: #1f4a63; --fundo-moeda: #0d1a24; }
+.emblema-atena { --tom: #4d5a2a; --fundo-moeda: #171b0e; }
+.emblema-thoth { --tom: #3f3170; --fundo-moeda: #151025; }
+.emblema-metis { --tom: #1d5c58; --fundo-moeda: #0b1e1d; }
+.emblema-hermes { --tom: #7a2a1c; --fundo-moeda: #220e0a; }
+.emblema-marca { color: var(--texto-forte); }
+.emblema-marca svg { width: 100%; height: 100%; filter: none; }
+.emblema-marca .vazado { fill: var(--superficie); }

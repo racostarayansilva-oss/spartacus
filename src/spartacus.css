@@ -628,12 +628,13 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .gargalo b.num { display: inline-block; min-width: 26px; color: var(--texto-forte); }
 .mensagem-corretor { white-space: pre-wrap; font-family: inherit; font-size: 13px; line-height: 1.5; background: var(--superficie-2); border: 1px solid var(--borda); border-radius: var(--raio-md); padding: 12px 14px; margin: 12px 0; max-height: 320px; overflow: auto; }
 .agentes-grade { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-.agente-cartao { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "ic nome" "ic area"; align-items: center; gap: 0 10px; padding: 12px 14px; text-align: left; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-lg); color: inherit; font: inherit; cursor: pointer; }
+.agente-cartao { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "ic nome" "ic area"; align-items: center; gap: 0 12px; padding: 12px 14px; text-align: left; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-lg); color: inherit; font: inherit; cursor: pointer; }
 .agente-cartao:hover { border-color: var(--texto-3); }
 .agente-cartao.ativo { border-color: var(--primario); background: var(--primario-suave); }
-.agente-icone { grid-area: ic; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--raio-sm); background: var(--superficie-3); color: var(--primario); }
-.agente-nome { grid-area: nome; font-weight: 700; color: var(--texto-forte); }
-.agente-area { grid-area: area; font-size: 12px; color: var(--texto-2); }
+.agente-cartao .emblema { grid-area: ic; transition: transform .25s; }
+.agente-cartao:hover .emblema, .agente-cartao.ativo .emblema { transform: scale(1.07); }
+.agente-nome { grid-area: nome; align-self: end; font-weight: 700; color: var(--texto-forte); }
+.agente-area { grid-area: area; align-self: start; font-size: 12px; color: var(--texto-2); }
 .agente-chat { display: flex; flex-direction: column; gap: 14px; }
 .agente-cab { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; border-bottom: 1px solid var(--borda); padding-bottom: 14px; }
 .agente-mensagens { display: flex; flex-direction: column; gap: 12px; min-height: 220px; max-height: 56vh; overflow-y: auto; }

@@ -1,19 +1,29 @@
 /* Chat dos agentes (pages/Agentes.tsx e components/ChatAgente.tsx). Aqui os cantos são suaves de propósito. */
 .agente-chat .agente-mensagens { gap: 22px; padding: 4px 2px; }
-.agente-msg.agente { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 12px; align-items: start; width: 100%; max-width: 780px; }
-.agente-msg.agente .agente-texto { position: relative; padding: 5px 0 0; background: none; border: 0; line-height: 1.65; }
+.agente-msg.agente { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; align-items: start; width: 100%; max-width: 780px; }
+.agente-msg.agente .agente-texto { position: relative; padding: 7px 0 0; background: none; border: 0; line-height: 1.65; }
 .agente-chat .agente-msg.usuario { max-width: min(78%, 560px); }
 .agente-msg.usuario .agente-texto { padding: 9px 15px; border: 0; border-radius: 18px 18px 5px 18px; }
 .agente-chat .agente-sugestoes .btn { border-radius: 999px; padding-inline: 16px; }
 
-.selo-agente { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--primario-suave); color: var(--primario); }
+.selo-agente { position: relative; width: 36px; height: 36px; }
 
-/* Carregamento: anel fino girando em volta do capacete e um brilho que atravessa a frase */
-.selo-agente.pensando::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 35%, var(--destaque) 75%, var(--primario)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); animation: anel-gira 1.1s linear infinite; }
-.selo-agente.pensando .capacete { animation: capacete-respira 1.8s ease-in-out infinite; }
+/* Apresentação do agente: a moeda gira ao trocar de agente; o símbolo fica de fundo enquanto não há conversa */
+.agente-chat .agente-cab { flex-wrap: wrap; align-items: center; }
+.agente-cab-texto { flex: 1 1 320px; min-width: 0; }
+.agente-cab .emblema { animation: moeda-gira .6s cubic-bezier(.2, .8, .3, 1); }
+.agente-chat .agente-sugestoes { position: relative; min-height: 236px; justify-content: center; }
+.agente-sugestoes .btn { position: relative; max-width: min(100%, 640px); }
+.agente-sugestoes .emblema { position: absolute; right: 12px; top: 0; opacity: .08; pointer-events: none; animation: marca-surge .6s ease; }
+@keyframes moeda-gira { from { transform: rotateY(-180deg) scale(.8); } }
+@keyframes marca-surge { from { opacity: 0; transform: scale(.94); } }
+
+/* Carregamento: anel fino girando em volta do emblema e um brilho que atravessa a frase */
+.selo-agente.pensando::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 35%, var(--destaque) 75%, var(--primario)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); animation: anel-gira 1.1s linear infinite; }
+.selo-agente.pensando .emblema { animation: emblema-respira 1.8s ease-in-out infinite; }
 .pensando-frase { align-self: center; justify-self: start; font-size: 14px; font-weight: 500; color: transparent; background: linear-gradient(100deg, var(--texto-2) 40%, var(--primario) 50%, var(--texto-2) 60%) 100% 0 / 280% 100%; -webkit-background-clip: text; background-clip: text; animation: frase-brilho 1.8s linear infinite, frase-entra .35s ease both; }
 @keyframes anel-gira { to { transform: rotate(360deg); } }
-@keyframes capacete-respira { 50% { opacity: .55; transform: scale(.92); } }
+@keyframes emblema-respira { 50% { transform: scale(.9); } }
 @keyframes frase-brilho { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes frase-entra { from { opacity: 0; transform: translateY(4px); } }
 
@@ -49,7 +59,13 @@
 
 @media (max-width: 900px) { .agente-chat .agente-msg.usuario { max-width: 88%; } }
 @media (prefers-reduced-motion: reduce) {
-  .selo-agente::before, .selo-agente .capacete, .agente-msg.chegou .agente-texto, .agente-msg.chegou .texto-ia > * { animation: none !important; }
+  .selo-agente::before, .selo-agente .emblema, .agente-cab .emblema, .agente-sugestoes .emblema, .agente-msg.chegou .agente-texto, .agente-msg.chegou .texto-ia > * { animation: none !important; }
   .pensando-frase { animation: none; background: none; color: var(--texto-2); }
   .explosao { display: none; }
+}
+
+/* No celular não sobra espaço ao lado das sugestões: sem o símbolo de fundo */
+@media (max-width: 900px) {
+  .agente-chat .agente-sugestoes { min-height: 0; }
+  .agente-sugestoes .emblema { display: none; }
 }

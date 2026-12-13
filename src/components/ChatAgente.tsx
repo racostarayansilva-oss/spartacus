@@ -1,7 +1,8 @@
 // Peças do chat dos agentes: o selo do agente, o carregamento discreto e a explosão quando a resposta chega.
 // Só SVG e CSS (src/chat-agente.css). Quem pede menos movimento no sistema vê tudo parado e sem explosão.
 import { type CSSProperties, useEffect, useState } from 'react';
-import { Capacete } from './icones';
+import type { IdAgente } from '../lib/agentes';
+import { Emblema } from './Emblema';
 import '../chat-agente.css';
 
 const FRASES = ['Reunindo a legião', 'Afiando os argumentos', 'Estudando o campo de batalha', 'Procurando a brecha na defesa', 'Preparando o golpe decisivo'];
@@ -16,17 +17,17 @@ const ESTILHACOS = Array.from({ length: 30 }, (_, i) => vars({
   '--w': `${i % 3 ? 10 + (i * 7) % 14 : 26 + (i * 11) % 22}px`, '--h': `${i % 3 ? 9 + (i * 5) % 11 : 2}px`, '--c': i % 3 ? ['#3a2a26', '#5a2a1c', '#a80f16', '#2a2121'][i % 4] : '#ffd98a',
 }));
 
-/** Capacete do agente ao lado da mensagem; `pensando` liga o anel em volta. */
-export const SeloAgente = ({ pensando = false }: { pensando?: boolean }) => (
-  <span className={`selo-agente${pensando ? ' pensando' : ''}`} aria-hidden="true"><Capacete tamanho={17} /></span>
+/** Emblema do agente ao lado da mensagem; `pensando` liga o anel em volta. */
+export const SeloAgente = ({ id, pensando = false }: { id: IdAgente; pensando?: boolean }) => (
+  <span className={`selo-agente${pensando ? ' pensando' : ''}`} aria-hidden="true"><Emblema id={id} tamanho={36} /></span>
 );
 
-export function Pensando({ nome }: { nome: string }) {
+export function Pensando({ id, nome }: { id: IdAgente; nome: string }) {
   const [n, setN] = useState(0);
   useEffect(() => { const t = setInterval(() => setN((x) => x + 1), 2800); return () => clearInterval(t); }, []);
   return (
     <div className="agente-msg agente" role="status" aria-label={`${nome} está preparando a resposta`}>
-      <SeloAgente pensando />
+      <SeloAgente id={id} pensando />
       <span key={n} className="pensando-frase" aria-hidden="true">{FRASES[n % FRASES.length]}</span>
     </div>
   );

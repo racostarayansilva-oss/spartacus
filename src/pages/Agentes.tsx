@@ -11,6 +11,7 @@ import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
 import { DURACAO_EXPLOSAO, Explosao, Pensando, SeloAgente } from '../components/ChatAgente';
+import { Emblema } from '../components/Emblema';
 import { TextoIA } from '../components/TextoIA';
 import { UsoCota } from '../components/UsoCota';
 
@@ -94,7 +95,7 @@ export default function Agentes() {
         <div className="agentes-grade" role="tablist">
           {AGENTES.map((a) => (
             <button key={a.id} role="tab" aria-selected={a.id === id} className={`agente-cartao${a.id === id ? ' ativo' : ''}`} onClick={() => setParams({ agente: a.id }, { replace: true })}>
-              <span className="agente-icone"><Icone nome={a.icone} tamanho={18} /></span>
+              <Emblema id={a.id} tamanho={48} />
               <span className="agente-nome">{a.nome}</span>
               <span className="agente-area">{a.area}</span>
             </button>
@@ -103,7 +104,8 @@ export default function Agentes() {
 
         <section className="cartao agente-chat">
           <header className="agente-cab">
-            <div>
+            <Emblema key={id} id={id} tamanho={76} />
+            <div className="agente-cab-texto">
               <h3 style={{ margin: 0 }}>{agente.nome} <span className="mudo">· {agente.area}</span></h3>
               <p className="mudo" style={{ margin: '4px 0 0' }}>{agente.resumo} <i>{agente.origem}.</i></p>
             </div>
@@ -120,16 +122,17 @@ export default function Agentes() {
           <div className="agente-mensagens" ref={caixa} aria-live="polite">
             {!msgs.length && (
               <div className="agente-sugestoes">
+                <Emblema key={id} id={id} tamanho={230} marca />
                 {agente.sugestoes.map((s) => <button key={s} className="btn pequeno" onClick={() => void enviar(s)}>{s}</button>)}
               </div>
             )}
             {msgs.map((m, i) => (
               <div key={i} className={`agente-msg ${m.papel}${chegou === id && i === msgs.length - 1 && m.papel === 'agente' ? ' chegou' : ''}`}>
-                {m.papel === 'agente' && <SeloAgente />}
+                {m.papel === 'agente' && <SeloAgente id={id} />}
                 <div className="agente-texto">{m.papel === 'agente' ? <>{chegou === id && i === msgs.length - 1 && <Explosao />}<TextoIA texto={m.texto} /></> : m.texto}</div>
               </div>
             ))}
-            {carregando && <Pensando nome={agente.nome} />}
+            {carregando && <Pensando id={id} nome={agente.nome} />}
             {erro && <div className="erro">{erro}</div>}
           </div>
 
