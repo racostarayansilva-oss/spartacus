@@ -9,6 +9,7 @@ import { cpfValido, formatarCpf, mascararCpf, somenteDigitos } from '../lib/cpf'
 import { formatar, hoje, idade } from '../lib/datas';
 import { api } from '../api';
 import { Campo, Topo, Vazio } from '../components/ui';
+import { UsoCota } from '../components/UsoCota';
 
 interface DadosCpf { provedor: string; cpf: string; nome?: string; nascimento?: string; sexo?: 'M' | 'F'; restantesNoMes?: number }
 type CampoCpf = 'nome' | 'nascimento' | 'sexo';
@@ -103,7 +104,7 @@ export default function ConsultaCpf() {
           {cpf.length >= 11 && !valido && <div className="erro mt">CPF inválido (dígitos verificadores não conferem).</div>}
           {acesso && !acesso.ok && <div className="erro mt">{acesso.motivo}</div>}
           {acesso?.ok && <p className="mudo">Acesso liberado: {acesso.motivo}.</p>}
-          <div className="flex mt"><button className="btn primario" disabled={!acesso?.ok || carregando} onClick={consultar}>{carregando ? 'Consultando…' : 'Consultar'}</button></div>
+          <div className="flex mt"><button className="btn primario" disabled={!acesso?.ok || carregando} onClick={consultar}>{carregando ? 'Consultando…' : 'Consultar'}</button>{u.papel !== 'cliente' && <UsoCota recurso="cpf" ocupado={carregando} />}</div>
           <p className="mudo mt" style={{ marginBottom: 0 }}>
             Só o CPF de clientes cadastrados no escritório. Base legal: LGPD, art. 7º, V (execução de contrato) e VI (exercício regular de direitos).
             Toda consulta fica registrada; os dados devolvidos não ficam guardados, a não ser os que você levar para o cadastro.
@@ -126,7 +127,7 @@ export default function ConsultaCpf() {
         <div className="cartao secao tabela-wrap">
           <div className="cartao-cab">
             <h3>{res.nome || 'Sem nome na base'} <span className="mudo">· {res.cpf}</span></h3>
-            <span className="mudo">via HydraCPF{res.restantesNoMes !== undefined && ` · ${res.restantesNoMes.toLocaleString('pt-BR')} consultas restantes no mês`}</span>
+            <span className="mudo">via HydraCPF</span>
           </div>
           <table>
             <thead><tr>{podeAtualizar && <th style={{ width: 40 }} />}<th>Dado</th><th>Na HydraCPF</th><th>No cadastro</th></tr></thead>

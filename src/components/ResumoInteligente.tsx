@@ -7,6 +7,7 @@ import { montarDadosResumo, partesNegrito, ROTULO_SITUACAO_PROCESSO, situacaoDoP
 import { quandoLocal } from '../lib/tarefas';
 import { api } from '../api';
 import { Icone } from './icones';
+import { UsoCota } from './UsoCota';
 
 function IconeIA() {
   return (
@@ -87,6 +88,7 @@ export function ResumoInteligente({ p }: { p: Processo }) {
         </div>
       )}
 
+      <div style={{ marginTop: 8 }}><UsoCota recurso="ia" ocupado={gerando} /></div>
       {erro && <div className="erro" role="alert" style={{ marginTop: 12 }}>{erro}</div>}
 
       <span className={`selo-situacao ${situacao}`}><span className="ponto" />{ROTULO_SITUACAO_PROCESSO[situacao]}</span>

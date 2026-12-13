@@ -6,7 +6,7 @@ import { nomeExibido, PRODUTO, SLOGAN, useMarca } from '../marca';
 import { Capacete, Icone, LogoSpartacus } from '../components/icones';
 import { formatarComSemana, hoje } from '../lib/datas';
 import { prazoJudicial } from '../lib/prazos';
-import { PLANOS, RECURSOS, recursosDoPlano, type PlanoId } from '../lib/planos';
+import { COTAS, NOMES_COTA, PLANOS, RECURSOS, recursosDoPlano, type RecursoCota, type PlanoId } from '../lib/planos';
 import { EMPRESA } from '../lib/empresa';
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -214,6 +214,9 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
                       {i > 0 && <p className="pub-plano-inclui">Tudo do {PLANOS[i - 1].nome}{itens.length ? ', mais:' : '.'}</p>}
                       <ul>
                         {itens.map((t) => <li key={t}>{t}</li>)}
+                        {(Object.keys(COTAS) as RecursoCota[]).filter((k) => COTAS[k][p.id]).map((k) => (
+                          <li key={k}>{COTAS[k][p.id].toLocaleString('pt-BR')} {NOMES_COTA[k]} por mês</li>
+                        ))}
                         {p.usuarios === null && <li>Equipe do tamanho que o escritório precisar</li>}
                       </ul>
                       <div className="pub-plano-preco">
@@ -241,6 +244,7 @@ export default function Inicio({ destinoEntrar, logado = false }: { destinoEntra
       <footer className="pub-rodape">
         {!escritorio && <LogoSpartacus tamanho={15} />}
         <p>© {ano} {escritorio ? [marca.nome, marca.rodape].filter(Boolean).join(' · ') : PRODUTO}{escritorio ? ` · feito com ${PRODUTO}` : ''}</p>
+        {!escritorio && <p>{EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj}<br />{EMPRESA.endereco}</p>}
         <p className="pub-rodape-links"><a href="/termos">Termos de Uso</a> · <a href="/privacidade">Política de Privacidade</a></p>
       </footer>
     </div>

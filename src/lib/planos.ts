@@ -82,6 +82,18 @@ export function recursoLiberado(e: EscritorioComPlano, recurso: Recurso): { ok: 
   return { ok: true };
 }
 
+/** O que custa por chamada e tem cota mensal por escritório. Resumo, ditado e agentes contam juntos em "ia". */
+export type RecursoCota = 'ia' | 'cpf';
+export type UsoDoMes = Record<RecursoCota, { usado: number; limite: number }>;
+export const NOMES_COTA: Record<RecursoCota, string> = { ia: 'usos de IA', cpf: 'consultas de CPF' };
+
+/** Cotas do mês (renovam no dia 1º, horário de Brasília). 0 = o plano não inclui. O servidor bloqueia ao atingir. */
+export const COTAS: Record<RecursoCota, Record<PlanoId, number>> = {
+  ia: { recruta: 0, gladiador: 100, general: 300, imperador: 1000 },
+  cpf: { recruta: 0, gladiador: 0, general: 50, imperador: 200 },
+};
+export const cotaDoPlano = (plano: string | null | undefined, recurso: RecursoCota) => COTAS[recurso][planoValido(plano)];
+
 /** Limite de usuários (equipe + administradores) atingido? */
 export function limiteDeUsuarios(plano: string | null | undefined, usuariosAtuais: number): { atingido: boolean; limite: number | null } {
   const limite = dadosDoPlano(plano).usuarios;

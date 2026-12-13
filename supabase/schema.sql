@@ -511,6 +511,52 @@ drop policy if exists logs_ler on logs_cpf;
 create policy logs_ler on logs_cpf for select to authenticated
   using (escritorio_id = meu_escritorio() and (eh_advogado() or auth_id = auth.uid()));
 
+-- 5b. Uso do que custa por chamada (IA e consulta por CPF): uma linha por uso, para a cota mensal do escritório.
+-- Só o servidor (chave secreta) grava; o administrador e a plataforma leem. Não guarda o que foi perguntado nem o CPF.
+create table if not exists public.uso_api (
+  id uuid primary key default gen_random_uuid(),
+  escritorio_id uuid not null references escritorios(id) on delete cascade,
+  recurso text not null check (recurso in ('ia', 'cpf')),
+  origem text,
+  auth_id uuid,
+  em timestamptz not null default now()
+);
+create index if not exists uso_api_mes on uso_api (escritorio_id, recurso, em);
+alter table uso_api enable row level security;
+drop policy if exists uso_ler on uso_api;
+create policy uso_ler on uso_api for select to authenticated
+  using (eh_plataforma() or (escritorio_id = meu_escritorio() and eh_advogado()));
+
+-- Início do mês no horário de Brasília (as cotas renovam no dia 1º).
+create or replace function public.inicio_do_mes() returns timestamptz
+language sql stable as $$
+  select date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo';
+$$;
+
+-- Reserva uma unidade se ainda houver cota. O limite do plano vem do servidor (src/lib/planos.ts).
+-- Devolve { id, usado }; id nulo = cota atingida. Se a chamada falhar depois, o servidor apaga a linha.
+create or replace function public.reservar_uso(p_escritorio uuid, p_recurso text, p_auth uuid, p_origem text, p_limite int) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_usado int;
+  v_id uuid;
+begin
+  -- Trava o escritório: dois pedidos ao mesmo tempo não passam juntos do limite
+  perform 1 from escritorios where id = p_escritorio for no key update;
+  if not found then raise exception 'Escritório não encontrado.'; end if;
+  select count(*) into v_usado from uso_api where escritorio_id = p_escritorio and recurso = p_recurso and em >= inicio_do_mes();
+  if v_usado >= coalesce(p_limite, 0) then return jsonb_build_object('id', null, 'usado', v_usado); end if;
+  insert into uso_api (escritorio_id, recurso, origem, auth_id, em) values (p_escritorio, p_recurso, left(p_origem, 60), p_auth, clock_timestamp()) returning id into v_id;
+  return jsonb_build_object('id', v_id, 'usado', v_usado + 1);
+end $$;
+
+-- { "ia": 12, "cpf": 3 }: uso do escritório no mês.
+create or replace function public.uso_do_mes(p_escritorio uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(recurso, n), '{}'::jsonb) from (
+    select recurso, count(*) n from uso_api where escritorio_id = p_escritorio and em >= inicio_do_mes() group by recurso) x;
+$$;
+
 -- 6. Monitor automático (servidor próprio): última execução de cada rotina por escritório.
 create table if not exists public.monitor_estado (
   escritorio_id uuid not null references escritorios(id) on delete cascade,
@@ -724,6 +770,16 @@ revoke all on table public.integracoes_crm from anon, authenticated;
 -- Funções internas do limite de usuários: listam e-mails, então ninguém chama direto.
 revoke execute on function public.usuarios_em_uso(uuid) from public, anon, authenticated;
 revoke execute on function public.conferir_limite_usuarios(uuid, text) from public, anon, authenticated;
+
+-- Cotas: só o servidor registra e conta o uso (ninguém zera nem aumenta pelo app).
+revoke insert, update, delete on table public.uso_api from anon, authenticated;
+revoke execute on function public.reservar_uso(uuid, text, uuid, text, int) from public, anon, authenticated;
+revoke execute on function public.uso_do_mes(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.reservar_uso(uuid, text, uuid, text, int), public.uso_do_mes(uuid) to service_role;
+  end if;
+end $$;
 
 -- 9. Arquivos do escritório (Supabase Storage) ---------------------------------------------------
 -- Baldes privados, uma pasta por escritório (o 1º nível do caminho é o id do escritório):

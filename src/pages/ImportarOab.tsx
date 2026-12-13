@@ -77,7 +77,8 @@ export function ImportarOab({ aoFechar }: { aoFechar: () => void }) {
         } catch (e: any) {
           if (parar.current) throw e;
           const limite = /limite/i.test(e.message);
-          if (tentativa >= 4) throw e;
+          // OAB fora do cadastro ou pedido inválido: repetir não adianta
+          if (tentativa >= 4 || e.status === 400 || e.status === 403) throw e;
           setProg((p) => ({ ...p, etapa: limite ? 'Limite do DJEN atingido; aguardando 1 minuto…' : `Falha (${e.message}); tentando de novo…` }));
           await esperar(limite ? 61_000 : 10_000);
         }

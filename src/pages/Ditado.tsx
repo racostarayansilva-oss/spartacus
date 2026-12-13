@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Topo } from '../components/ui';
 import { Icone } from '../components/icones';
+import { UsoCota } from '../components/UsoCota';
 import { api } from '../api';
 
 // Tipos mínimos da Web Speech API (o TypeScript não traz por padrão)
@@ -113,6 +114,7 @@ export default function Ditado() {
         <div>
           <div style={{ fontWeight: 600 }}>{gravando ? 'Ouvindo…' : 'Toque no microfone e comece a falar'}</div>
           <div className="mudo" style={{ fontSize: 12 }}>Idioma: português do Brasil</div>
+          <UsoCota recurso="ia" ocupado={resumindo} />
         </div>
       </div>
 

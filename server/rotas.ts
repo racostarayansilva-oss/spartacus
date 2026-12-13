@@ -3,6 +3,8 @@
 import { ErroApi, Resposta, env, ok } from './http.js';
 import { autenticar, exigirAdministrador, exigirEquipe, exigirRecurso, Sessao, supabaseConfigurado, supabaseRest } from './auth.js';
 import type { Recurso } from '../src/lib/planos.js';
+import { comCota, usoDoMes } from './cotas.js';
+import { oabDoEscritorio } from './oab.js';
 import { criacaoDeContaConfigurada, criarConta } from './contas.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
@@ -64,8 +66,10 @@ const rotaCpf: Handler = async (r, _p, sessao) => {
   const cpf = somenteDigitos(r.corpo?.cpf);
   if (!cpfValido(cpf)) throw new ErroApi(400, 'CPF inválido (dígitos verificadores não conferem).');
   await conferirAcessoCpf(sessao, cpf);
+  if (!consultaCpfConfigurada()) throw new ErroApi(503, 'Consulta por CPF desligada: cadastre HYDRA_CPF_CHAVE no servidor.');
   try {
-    const res = await dadosPorCpf(cpf);
+    // CPF não encontrado conta na cota: a consulta foi feita
+    const res = await comCota(sessao, 'cpf', 'cpf', () => dadosPorCpf(cpf), (e) => e?.status === 404);
     // O log guarda só o que foi consultado e o resultado, nunca os dados pessoais devolvidos
     await registrarLogCpf(sessao, cpf, `dados cadastrais via ${res.provedor}${res.nome ? '' : ' (sem nome)'}`);
     return ok(res);
@@ -100,17 +104,17 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['POST', /^cpf$/, rotaCpf, 'logado', 'cpf'],
   ['GET', /^equipe\/contas$/, async () => ok({ criarComSenha: criacaoDeContaConfigurada() }), 'administrador'],
   ['POST', /^equipe\/contas$/, async (r, _p, sessao) => ok(await criarConta(sessao, r.corpo || {})), 'administrador'],
-  ['POST', /^ia\/resumo-processo$/, async (r) => {
-    if (deepseekConfigurado()) return ok(await deepseekResumir(r.corpo?.dados));
-    if (geminiConfigurado()) return ok(await geminiResumir(r.corpo?.dados));
-    throw new ErroApi(503, 'Nenhuma IA configurada. Cadastre DEEPSEEK_API_KEY ou GEMINI_API_KEY.');
+  ['POST', /^ia\/resumo-processo$/, async (r, _p, sessao) => {
+    const resumir = deepseekConfigurado() ? deepseekResumir : geminiConfigurado() ? geminiResumir : null;
+    if (!resumir) throw new ErroApi(503, 'Nenhuma IA configurada. Cadastre DEEPSEEK_API_KEY ou GEMINI_API_KEY.');
+    return ok(await comCota(sessao, 'ia', 'resumo', () => resumir(r.corpo?.dados)));
   }, 'equipe', 'ia'],
-  ['POST', /^ia\/resumir-fala$/, async (r) => {
+  ['POST', /^ia\/resumir-fala$/, async (r, _p, sessao) => {
     if (!deepseekConfigurado()) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY na Vercel.');
-    return ok(await resumirFala(r.corpo?.texto));
+    return ok(await comCota(sessao, 'ia', 'ditado', () => resumirFala(r.corpo?.texto)));
   }, 'equipe', 'ditado'],
   // Agentes de IA por área: a tela manda o id do agente, a conversa e (opcional) o contexto (processo ou panorama)
-  ['POST', /^ia\/agente$/, async (r) => {
+  ['POST', /^ia\/agente$/, async (r, _p, sessao) => {
     const agente = agentePorId(String(r.corpo?.agente || ''));
     if (!agente) throw new ErroApi(400, 'Agente desconhecido.');
     if (!deepseekConfigurado()) throw new ErroApi(503, 'Agentes desligados: cadastre DEEPSEEK_API_KEY no servidor.');
@@ -119,8 +123,10 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     if (!mensagens.length || mensagens[mensagens.length - 1].papel !== 'usuario') throw new ErroApi(400, 'Escreva a pergunta.');
     const contexto = r.corpo?.contexto ? JSON.stringify(r.corpo.contexto).slice(0, 30_000) : '';
     const instrucoes = contexto ? `${agente.instrucoes}\n\nDados do escritório para esta conversa (JSON):\n${contexto}` : agente.instrucoes;
-    return ok(await conversar(instrucoes, mensagens));
+    return ok(await comCota(sessao, 'ia', `agente:${agente.id}`, () => conversar(instrucoes, mensagens)));
   }, 'equipe', 'agentes'],
+  // Quanto o escritório já usou das cotas do mês (IA e CPF)
+  ['GET', /^uso$/, async (_r, _p, sessao) => ok(await usoDoMes(sessao)), 'equipe'],
   // Relatório de gestão para outros sistemas: chave do escritório no cabeçalho Authorization (Bearer) ou em ?chave=
   ['GET', /^gestao\/relatorio$/, async (r) => {
     const chave = (r.autorizacao || '').replace(/^Bearer\s+/i, '') || r.query.chave || '';
@@ -131,11 +137,14 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['GET', /^crm\/config$/, async (_r, _p, sessao) => ok({ config: await configCrmPublica(sessao) }), 'administrador', 'crm'],
   ['PUT', /^crm\/config$/, async (r, _p, sessao) => ok({ config: await salvarConfigCrm(sessao, r.corpo) }), 'administrador', 'crm'],
   ['DELETE', /^crm\/config$/, async (_r, _p, sessao) => ok(await removerConfigCrm(sessao)), 'administrador', 'crm'],
-  ['GET', /^publicacoes\/pagina$/, async (r) =>
-    ok(await paginaComunicacoes(r.query.oab, r.query.uf, r.query.inicio, r.query.fim, Number(r.query.pagina) || 1)), 'equipe'],
-  ['GET', /^publicacoes$/, async (r) => {
+  ['GET', /^publicacoes\/pagina$/, async (r, _p, sessao) => {
+    const o = await oabDoEscritorio(sessao, r.query.oab, r.query.uf);
+    return ok(await paginaComunicacoes(o.numero, o.uf, r.query.inicio, r.query.fim, Number(r.query.pagina) || 1));
+  }, 'equipe'],
+  ['GET', /^publicacoes$/, async (r, _p, sessao) => {
+    const o = await oabDoEscritorio(sessao, r.query.oab, r.query.uf);
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // data de Brasília, não UTC
-    return ok(await comunicacoesPorOab(r.query.oab, r.query.uf, r.query.inicio || hoje, r.query.fim || hoje));
+    return ok(await comunicacoesPorOab(o.numero, o.uf, r.query.inicio || hoje, r.query.fim || hoje));
   }, 'equipe'],
   // Publicações de um processo no DJEN pelo número CNJ (botão da ficha do processo)
   ['GET', /^publicacoes\/processo\/(.+)$/, async (_r, [numero]) => ok(await comunicacoesPorProcesso(decodeURIComponent(numero))), 'equipe'],

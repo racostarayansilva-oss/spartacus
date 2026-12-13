@@ -54,15 +54,19 @@ Todas as rotas passam por `server/rotas.ts` (Vercel: `api/router.ts`; servidor p
 | Painel avançado (carga da equipe, placar, calculadora de RPV) | — | — | ✓ | ✓ |
 | Financeiro completo (contratos, fluxo, DRE, contas, repasses) | — | — | ✓ | ✓ |
 | Usuários (equipe + administradores) | até 3 | até 10 | até 25 | sem limite |
+| Cota mensal de IA (resumo, ditado e agentes somados) | — | 100 | 300 | 1.000 |
+| Cota mensal de consultas de CPF | — | — | 50 | 200 |
 
-Cotas mensais de IA e CPF ainda **não** existem (etapas 3 e 4).
+As cotas são por escritório, bloqueiam ao atingir e renovam no dia 1º (horário de Brasília). Ficam em `COTAS`, em `src/lib/planos.ts`.
 
 ### Andamento
 
 - **Etapa 0 feita:** plano único no banco, seletor removido de Configurações, sessão da API com plano e situação, recurso por rota (IA, ditado, CPF, CRM, monitor), limite de usuários e financeiro completo conferidos também no banco.
 - **Etapa 6 em parte:** criação de contas pelo administrador (`POST /api/equipe/contas`), com senha provisória.
 - **Etapa 5 em parte:** CRM por escritório, com o token só no servidor.
-- Falhas 1, 2, 3 e 6 da lista acima resolvidas; 4 (DJEN com qualquer OAB) e 5 (cotas) continuam.
+- Falhas 1, 2, 3 e 6 da lista acima resolvidas; 4 e 5 resolvidas abaixo.
+- **DJEN por OAB travado** (`server/oab.ts`): as rotas `publicacoes` e `publicacoes/pagina` só aceitam as OABs de `config.oabs` do escritório (403 para as outras).
+- **Cotas de IA e CPF feitas** (`server/cotas.ts`, tabela `uso_api`): a unidade é reservada antes da chamada e volta se ela falhar (CPF não encontrado conta). 429 ao atingir. `GET /api/uso` mostra o uso do mês. Precisa de `SUPABASE_SECRET_KEY` no servidor e do `supabase/schema.sql` atual no banco. Ainda faltam: custo estimado, cota extra por escritório e, no CPF, finalidade e retenção dos registros.
 
 Regra geral: **o plano define o máximo; a plataforma ainda pode desligar módulos** (`modulos_desligados`) por escritório. Um recurso está liberado quando o plano inclui **e** o módulo não está desligado **e** o escritório está em implantação ou ativo.
 

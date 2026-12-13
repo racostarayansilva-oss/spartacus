@@ -10,6 +10,7 @@ import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gest
 import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
+import { UsoCota } from '../components/UsoCota';
 
 export default function Agentes() {
   const b = useBanco();
@@ -121,6 +122,7 @@ export default function Agentes() {
             <div className="flex">
               <button className="btn primario" disabled={!texto.trim() || carregando}><Icone nome="enviar" tamanho={14} /> Enviar</button>
               {msgs.length > 0 && <button type="button" className="btn fantasma" onClick={() => setConversas((c) => ({ ...c, [id]: [] }))}>Nova conversa</button>}
+              <UsoCota recurso="ia" ocupado={carregando} />
             </div>
           </form>
         </section>

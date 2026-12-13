@@ -261,4 +261,26 @@ await db.exec(`update perfis set papel = 'cliente' where auth_id = '${N}'`);
 ok((await como(N, `select * from escritorios`)).rows.length === 0, 'cliente não lê o cadastro do escritório');
 ok((await como(B, `select * from escritorios`)).rows.length === 1, 'equipe continua lendo o próprio escritório');
 
+// Cotas de IA e CPF: só o servidor registra; bloqueia no limite; renova no mês; cada escritório tem a sua
+await db.exec('set role service_role');
+const reservar = async (e, rec, lim) => (await db.query(`select reservar_uso($1, $2, $3, 'teste', $4) r`, [e, rec, A, lim])).rows[0].r;
+const u1 = await reservar(e1, 'ia', 2);
+const u2 = await reservar(e1, 'ia', 2);
+const u3 = await reservar(e1, 'ia', 2);
+ok(u1.id && u1.usado === 1 && u2.id && u2.usado === 2 && u3.id === null && u3.usado === 2, 'cota: libera até o limite e recusa o seguinte');
+ok((await reservar(e2, 'ia', 2)).id && (await reservar(e1, 'cpf', 1)).id, 'cota: outro escritório e outro recurso contam à parte');
+ok((await reservar(e1, 'cpf', 0)).id === null, 'cota: plano sem o recurso (0) não libera');
+await db.query(`delete from uso_api where id = $1`, [u2.id]);
+ok((await reservar(e1, 'ia', 2)).id, 'cota: unidade devolvida (chamada que falhou) volta a valer');
+await db.query(`update uso_api set em = inicio_do_mes() - interval '1 second' where escritorio_id = $1 and recurso = 'ia'`, [e1]);
+ok((await reservar(e1, 'ia', 2)).usado === 1, 'cota: o uso do mês anterior não conta');
+const um = (await db.query(`select uso_do_mes($1) u`, [e1])).rows[0].u;
+ok(um.ia === 1 && um.cpf === 1, 'cota: uso do mês por recurso');
+await db.exec('reset role');
+const negado = async (sql, params) => { try { await como(A, sql, params); return false; } catch (e) { return /permission denied/i.test(e.message); } };
+ok(await negado(`delete from uso_api`) && await negado(`insert into uso_api (escritorio_id, recurso) values ($1, 'ia')`, [e1]) && await negado(`update uso_api set em = now()`), 'cota: nem o administrador altera o uso pelo app');
+ok(await negado(`select reservar_uso($1, 'ia', null, '', 9999)`, [e2]) && await negado(`select uso_do_mes($1)`, [e2]), 'cota: ninguém chama as funções de cota pelo app');
+const lidos = (await como(A, `select distinct escritorio_id from uso_api`)).rows;
+ok(lidos.length === 1 && lidos[0].escritorio_id === e1, 'cota: o administrador lê só o uso do próprio escritório');
+
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

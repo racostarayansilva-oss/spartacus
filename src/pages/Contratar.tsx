@@ -135,6 +135,7 @@ export default function Contratar() {
             <p className="contratar-nota">O pagamento é feito no Asaas (Pix, boleto ou cartão). Assim que for confirmado, entre em <b>{slug || 'seu-escritorio'}.{dominio}</b> com o e-mail acima, em “Primeiro acesso? Criar senha”.</p>
           </form>
         )}
+        <p className="contratar-nota">Contratada: {EMPRESA.razaoSocial} · CNPJ {EMPRESA.cnpj} · {EMPRESA.endereco}</p>
       </main>
     </div>
   );
