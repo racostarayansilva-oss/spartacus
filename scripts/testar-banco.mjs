@@ -283,4 +283,24 @@ ok(await negado(`select reservar_uso($1, 'ia', null, '', 9999)`, [e2]) && await 
 const lidos = (await como(A, `select distinct escritorio_id from uso_api`)).rows;
 ok(lidos.length === 1 && lidos[0].escritorio_id === e1, 'cota: o administrador lê só o uso do próprio escritório');
 
+// Conversas com os agentes: cada pessoa só alcança as próprias
+const C = '00000000-0000-0000-0000-00000000000d'; // colega de A no mesmo escritório
+await como(A, `insert into acessos_autorizados (escritorio_id, email, nome, papel) values ($1, 'caio@silva.com', 'Caio', 'equipe')`, [e1]);
+await db.exec(`insert into auth.users (id, email) values ('${C}', 'caio@silva.com')`);
+const gravar = (quem, id, msgs) => como(quem, `insert into conversas_ia (id, agente, titulo, mensagens) values ($1, 'atena', 'Tema', $2) on conflict (id) do update set mensagens = excluded.mensagens`, [id, JSON.stringify(msgs)]);
+const CONV = '00000000-0000-0000-0000-0000000000c1';
+await gravar(C, CONV, [{ papel: 'usuario', texto: 'oi' }]);
+await gravar(C, CONV, [{ papel: 'usuario', texto: 'oi' }, { papel: 'agente', texto: 'olá' }]);
+const minhas = (await como(C, `select escritorio_id, jsonb_array_length(mensagens) n from conversas_ia`)).rows;
+ok(minhas.length === 1 && minhas[0].n === 2 && minhas[0].escritorio_id === e1, 'conversas: a pessoa grava, continua e lê a própria');
+ok((await como(A, `select id from conversas_ia`)).rows.length === 0 && (await como(B, `select id from conversas_ia`)).rows.length === 0, 'conversas: nem o administrador nem outro escritório leem');
+ok((await como(A, `delete from conversas_ia where id = $1 returning id`, [CONV])).rows.length === 0, 'conversas: ninguém apaga a de outra pessoa');
+erro = null;
+try { await gravar(A, CONV, []); } catch (e) { erro = e.message; }
+ok(/row-level security/.test(erro || ''), 'conversas: ninguém altera a de outra pessoa');
+erro = null;
+try { await como(A, `insert into conversas_ia (agente, auth_id) values ('atena', $1)`, [C]); } catch (e) { erro = e.message; }
+ok(/row-level security/.test(erro || ''), 'conversas: ninguém grava em nome de outra pessoa');
+ok((await como(C, `delete from conversas_ia where id = $1 returning id`, [CONV])).rows.length === 1, 'conversas: a pessoa apaga a própria');
+
 console.log(process.exitCode ? 'HÁ FALHAS' : 'TUDO OK');

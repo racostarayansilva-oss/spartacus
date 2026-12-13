@@ -557,6 +557,25 @@ language sql stable security definer set search_path = public as $$
     select recurso, count(*) n from uso_api where escritorio_id = p_escritorio and em >= inicio_do_mes() group by recurso) x;
 $$;
 
+-- 5c. Conversas com os agentes de IA: cada pessoa vê, continua e apaga só as próprias (nem o administrador lê as dos outros).
+create table if not exists public.conversas_ia (
+  id uuid primary key default gen_random_uuid(),
+  escritorio_id uuid not null default meu_escritorio() references escritorios(id) on delete cascade,
+  auth_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  agente text not null,
+  titulo text not null default '',
+  processo_id text,
+  mensagens jsonb not null default '[]'::jsonb,
+  criada_em timestamptz not null default now(),
+  atualizada_em timestamptz not null default now()
+);
+create index if not exists conversas_ia_lista on conversas_ia (auth_id, escritorio_id, atualizada_em desc);
+alter table conversas_ia enable row level security;
+drop policy if exists conversa_propria on conversas_ia;
+create policy conversa_propria on conversas_ia for all to authenticated
+  using (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe())
+  with check (auth_id = auth.uid() and escritorio_id = meu_escritorio() and eh_equipe());
+
 -- 6. Monitor automático (servidor próprio): última execução de cada rotina por escritório.
 create table if not exists public.monitor_estado (
   escritorio_id uuid not null references escritorios(id) on delete cascade,

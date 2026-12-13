@@ -106,6 +106,7 @@ export function Privacidade() {
           <tr><td>Nome, e-mail, telefone, CPF/CNPJ de quem contrata</td><td>Contratação, cobrança, notas e suporte</td><td>Execução de contrato (art. 7º, V) e obrigação legal (art. 7º, II)</td></tr>
           <tr><td>E-mail e senha dos usuários; registros de acesso</td><td>Login, segurança e prevenção de fraude</td><td>Execução de contrato (art. 7º, V) e legítimo interesse (art. 7º, IX); guarda de registros (Marco Civil, art. 15)</td></tr>
           <tr><td>Dados dos clientes dos escritórios</td><td>Prestar o serviço ao escritório (organização de clientes, processos e documentos)</td><td>Definida pelo escritório, controlador (em regra art. 7º, V e VI, e art. 11, II, “d”)</td></tr>
+          <tr><td>Conversas dos usuários com os agentes de IA (perguntas e respostas)</td><td>Histórico, para a própria pessoa reler e continuar a conversa; só ela tem acesso pelo sistema</td><td>Execução de contrato (art. 7º, V)</td></tr>
           <tr><td>Registros das consultas por CPF (quem, quando, CPF mascarado)</td><td>Auditoria e prova do uso legítimo</td><td>Legítimo interesse e cumprimento de obrigação (art. 7º, II e IX; art. 37)</td></tr>
         </tbody>
       </table>
@@ -127,6 +128,7 @@ export function Privacidade() {
       <h2>4. Por quanto tempo guardamos</h2>
       <ul>
         <li>Dados da conta e do contrato: enquanto durar a assinatura e, depois, pelo prazo das obrigações legais e fiscais (em regra 5 anos).</li>
+        <li>Conversas com os agentes de IA: até a própria pessoa apagar, ou até o fim do acesso dela ou do contrato do escritório.</li>
         <li>Registros de acesso: pelo menos 6 meses (Marco Civil da Internet, art. 15).</li>
         <li>Dados dos escritórios: até 30 dias após o fim do contrato, prazo para exportação; depois são apagados, inclusive das cópias de segurança no ciclo seguinte.</li>
       </ul>
