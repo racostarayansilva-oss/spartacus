@@ -1,5 +1,5 @@
 // Resumo Inteligente do processo (gerado por IA, só quando alguém clica).
-// Os pontos de atenção e a situação vêm das regras do sistema; a IA (Gemini) redige o texto.
+// Os pontos de atenção e a situação vêm das regras do sistema; a IA redige o texto.
 import { useState } from 'react';
 import { alterar, Processo, useBanco, usuarioAtual } from '../store';
 import { hoje } from '../lib/datas';

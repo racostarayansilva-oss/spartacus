@@ -1,5 +1,5 @@
 // Ditado: grava do microfone, transcreve com a API de voz do navegador (grátis) e, se a
-// equipe pedir, manda o texto para o Resumo Inteligente (DeepSeek) resumir.
+// equipe pedir, manda o texto para o Resumo Inteligente (IA do servidor) resumir.
 // Observação: a Web Speech API funciona no Chrome e no Edge. O Safari ainda não oferece.
 
 import { useEffect, useRef, useState } from 'react';

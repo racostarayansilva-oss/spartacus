@@ -8,7 +8,7 @@
    - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (chave **pública**: `sb_publishable_…` ou anon)
    - `SUPABASE_SECRET_KEY` (chave **secreta**, `sb_secret_…`): só com esse nome, **nunca** com `VITE_` na frente. Fica só no servidor e permite ao administrador criar contas da equipe com senha provisória e conectar o CRM de cada escritório. Tudo que começa com `VITE_` vai para o navegador.
    - `VITE_DOMINIO_PLATAFORMA` só quando tiver o domínio (ex.: `spartacusadv.com.br`)
-   - opcionais: `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
+   - opcionais: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
 4. Deploy. Daí em diante, todo push na `main` publica.
 
 Sem as variáveis do Supabase o site abre em **modo de testes** (dados de exemplo no navegador).

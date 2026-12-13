@@ -8,7 +8,8 @@ import { oabDoEscritorio } from './oab.js';
 import { criacaoDeContaConfigurada, criarConta } from './contas.js';
 import { processoPorNumero } from './integracoes/datajud.js';
 import { geminiConfigurado, resumirProcesso as geminiResumir } from './integracoes/gemini.js';
-import { conversar, deepseekConfigurado, resumirProcesso as deepseekResumir, resumirFala } from './integracoes/deepseek.js';
+import * as claude from './integracoes/claude.js';
+import * as deepseek from './integracoes/deepseek.js';
 import { agentePorId } from '../src/lib/agentes.js';
 import { relatorioGestaoPorChave } from './automacoes/rotinas.js';
 import { configCrmPublica, crmConfiguradoNoEscritorio, removerConfigCrm, salvarConfigCrm, sessaoCrm } from './integracoes/crm.js';
@@ -34,6 +35,9 @@ export interface Requisicao {
 }
 
 type Handler = (req: Requisicao, params: string[], sessao: Sessao | null) => Promise<Resposta>;
+
+/** IA que conversa e resume: Claude, se tiver chave; senão, DeepSeek. */
+const iaDeTexto = () => (claude.claudeConfigurado() ? claude : deepseek.deepseekConfigurado() ? deepseek : null);
 
 /** Regras de acesso da consulta por CPF, conferidas no servidor quando há login. */
 async function conferirAcessoCpf(sessao: Sessao | null, cpf: string) {
@@ -94,7 +98,8 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
       camara: { configurado: true },
       stj: { configurado: true },
       gemini: { configurado: geminiConfigurado() },
-      deepseek: { configurado: deepseekConfigurado() },
+      claude: { configurado: claude.claudeConfigurado() },
+      deepseek: { configurado: deepseek.deepseekConfigurado() },
       crm: { configurado: await crmConfiguradoNoEscritorio(sessao) },
       cpf: { configurado: consultaCpfConfigurada(), provedores: consultaCpfConfigurada() ? ['hydracpf'] : [] },
     }), 'administrador'],
@@ -105,25 +110,27 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
   ['GET', /^equipe\/contas$/, async () => ok({ criarComSenha: criacaoDeContaConfigurada() }), 'administrador'],
   ['POST', /^equipe\/contas$/, async (r, _p, sessao) => ok(await criarConta(sessao, r.corpo || {})), 'administrador'],
   ['POST', /^ia\/resumo-processo$/, async (r, _p, sessao) => {
-    const resumir = deepseekConfigurado() ? deepseekResumir : geminiConfigurado() ? geminiResumir : null;
-    if (!resumir) throw new ErroApi(503, 'Nenhuma IA configurada. Cadastre DEEPSEEK_API_KEY ou GEMINI_API_KEY.');
+    const resumir = iaDeTexto()?.resumirProcesso ?? (geminiConfigurado() ? geminiResumir : null);
+    if (!resumir) throw new ErroApi(503, 'Nenhuma IA configurada. Cadastre ANTHROPIC_API_KEY, DEEPSEEK_API_KEY ou GEMINI_API_KEY.');
     return ok(await comCota(sessao, 'ia', 'resumo', () => resumir(r.corpo?.dados)));
   }, 'equipe', 'ia'],
   ['POST', /^ia\/resumir-fala$/, async (r, _p, sessao) => {
-    if (!deepseekConfigurado()) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY na Vercel.');
-    return ok(await comCota(sessao, 'ia', 'ditado', () => resumirFala(r.corpo?.texto)));
+    const ia = iaDeTexto();
+    if (!ia) throw new ErroApi(503, 'Resumo por IA desligado: cadastre ANTHROPIC_API_KEY no servidor.');
+    return ok(await comCota(sessao, 'ia', 'ditado', () => ia.resumirFala(r.corpo?.texto)));
   }, 'equipe', 'ditado'],
   // Agentes de IA por área: a tela manda o id do agente, a conversa e (opcional) o contexto (processo ou panorama)
   ['POST', /^ia\/agente$/, async (r, _p, sessao) => {
     const agente = agentePorId(String(r.corpo?.agente || ''));
     if (!agente) throw new ErroApi(400, 'Agente desconhecido.');
-    if (!deepseekConfigurado()) throw new ErroApi(503, 'Agentes desligados: cadastre DEEPSEEK_API_KEY no servidor.');
+    const ia = iaDeTexto();
+    if (!ia) throw new ErroApi(503, 'Agentes desligados: cadastre ANTHROPIC_API_KEY no servidor.');
     const mensagens = (Array.isArray(r.corpo?.mensagens) ? r.corpo.mensagens : [])
       .filter((m: any) => m && (m.papel === 'usuario' || m.papel === 'agente') && typeof m.texto === 'string' && m.texto.trim());
     if (!mensagens.length || mensagens[mensagens.length - 1].papel !== 'usuario') throw new ErroApi(400, 'Escreva a pergunta.');
     const contexto = r.corpo?.contexto ? JSON.stringify(r.corpo.contexto).slice(0, 30_000) : '';
     const instrucoes = contexto ? `${agente.instrucoes}\n\nDados do escritório para esta conversa (JSON):\n${contexto}` : agente.instrucoes;
-    return ok(await comCota(sessao, 'ia', `agente:${agente.id}`, () => conversar(instrucoes, mensagens)));
+    return ok(await comCota(sessao, 'ia', `agente:${agente.id}`, () => ia.conversar(instrucoes, mensagens)));
   }, 'equipe', 'agentes'],
   // Quanto o escritório já usou das cotas do mês (IA e CPF)
   ['GET', /^uso$/, async (_r, _p, sessao) => ok(await usoDoMes(sessao)), 'equipe'],

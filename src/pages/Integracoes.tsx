@@ -70,7 +70,9 @@ const NOMES: Record<string, [string, string]> = {
   carf: ['CARF', 'Acórdãos pelo número do processo. Gratuito.'],
   camara: ['Câmara dos Deputados', 'Projetos de lei. Gratuito.'],
   stj: ['STJ — dados abertos', 'Conjuntos de dados abertos. Gratuito.'],
-  gemini: ['Gemini (Google)', 'Resumo Inteligente do processo. Pago por uso — precisa de GEMINI_API_KEY.'],
+  claude: ['Claude (Anthropic)', 'Resumo Inteligente, resumo do ditado e agentes. Pago por uso — precisa de ANTHROPIC_API_KEY.'],
+  deepseek: ['DeepSeek', 'O mesmo que o Claude; usado só quando o Claude não está configurado.'],
+  gemini: ['Gemini (Google)', 'Só o Resumo Inteligente, quando não há Claude nem DeepSeek. Precisa de GEMINI_API_KEY.'],
   cpf: ['Consulta por CPF', 'HydraCPF: nome, nascimento e sexo dos clientes. Precisa da chave HYDRA_CPF_CHAVE no servidor.'],
   crm: ['CRM do escritório (Evo CRM)', 'Instância própria do escritório, configurada abaixo.'],
 };

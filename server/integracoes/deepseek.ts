@@ -66,7 +66,7 @@ async function completar(messages: MensagemChat[], temperature: number): Promise
   return { texto: String(corpo?.choices?.[0]?.message?.content || ''), modelo: corpo?.model || 'deepseek-chat' };
 }
 
-const INSTRUCOES = `Você é assistente jurídico de um escritório de advocacia brasileiro (previdenciário, cível e trabalhista).
+export const INSTRUCOES = `Você é assistente jurídico de um escritório de advocacia brasileiro (previdenciário, cível e trabalhista).
 Receberá os dados de UM processo em JSON. Escreva em português do Brasil, tom objetivo, como uma ficha para o advogado.
 
 "resumo": 2 a 4 frases, no estilo:
@@ -78,16 +78,21 @@ Regras: use só os dados recebidos, nunca invente; omita o que não vier; use **
 
 Devolva um JSON válido: { "resumo": "...", "pontos": [...] }`;
 
-const INSTRUCOES_FALA = `Você é assistente jurídico. Recebe uma transcrição de áudio em português do Brasil
+export const INSTRUCOES_FALA = `Você é assistente jurídico. Recebe uma transcrição de áudio em português do Brasil
 (reunião com cliente, depoimento ou nota de voz) e deve devolver:
 "resumo": 2 a 5 frases objetivas do que foi dito.
 "pontos": lista curta com decisões, prazos, nomes e próximas ações mencionados (até 8 itens). Use o que a fala disser; não invente.
 Resposta em JSON: { "resumo": "...", "pontos": [...] }`;
 
-export async function resumirFala(texto: string) {
+export function conferirFala(texto: string): string {
   const limpo = String(texto || '').trim();
   if (!limpo) throw new ErroApi(400, 'Grave algo antes de pedir o resumo.');
   if (limpo.length > 40_000) throw new ErroApi(400, 'A transcrição ficou grande demais (acima de 40 mil caracteres).');
+  return limpo;
+}
+
+export async function resumirFala(texto: string) {
+  const limpo = conferirFala(texto);
   const { dados: r, modelo } = await gerarJson<{ resumo: string; pontos: string[] }>(INSTRUCOES_FALA, limpo);
   return {
     texto: String(r.resumo || '').trim(),
@@ -96,10 +101,15 @@ export async function resumirFala(texto: string) {
   };
 }
 
-export async function resumirProcesso(dados: unknown) {
+export function conferirDadosProcesso(dados: unknown): string {
   if (!dados || typeof dados !== 'object') throw new ErroApi(400, 'Dados do processo ausentes.');
   const json = JSON.stringify(dados);
   if (json.length > 20_000) throw new ErroApi(400, 'Dados do processo grandes demais para o resumo.');
+  return json;
+}
+
+export async function resumirProcesso(dados: unknown) {
+  const json = conferirDadosProcesso(dados);
   const { dados: r, modelo } = await gerarJson<{ resumo: string; pontos: string[] }>(INSTRUCOES, json);
   return {
     texto: String(r.resumo || '').trim(),

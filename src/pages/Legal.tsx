@@ -119,7 +119,7 @@ export function Privacidade() {
         <li><strong>Resend</strong>: envio de e-mails do sistema (convites, recuperação de senha).</li>
         <li><strong>Asaas</strong>: cobranças e pagamentos.</li>
         <li><strong>HydraCPF</strong>: Consulta por CPF, só quando o escritório usa o recurso, e só para seus clientes.</li>
-        <li><strong>Serviços de inteligência artificial</strong> (DeepSeek, Google Gemini): só quando o usuário pede um resumo ou transcrição; o texto enviado é o mínimo necessário.</li>
+        <li><strong>Serviços de inteligência artificial</strong> (Anthropic Claude, DeepSeek, Google Gemini): só quando o usuário pede um resumo ou pergunta a um agente de IA; o texto enviado é o mínimo necessário.</li>
         <li><strong>Fontes públicas</strong> (DJEN/CNJ): consultadas pelo número da OAB para trazer publicações.</li>
       </ul>
       <p>Alguns desses serviços podem processar dados fora do Brasil. Nesses casos, a transferência segue o art. 33 da LGPD (cláusulas contratuais e garantias do fornecedor).</p>
