@@ -1,0 +1,63 @@
+/* Chat dos agentes: combate enquanto pensa, explosão quando a resposta chega (components/Batalha.tsx). */
+.batalha { --golpe: 1.5s; position: relative; width: min(360px, 100%); overflow: hidden; background: #120d0d; border: 1px solid #3d2a22; border-bottom: 3px solid #a80f16; animation: batalha-entra .35s ease both; }
+.batalha-cena { position: relative; }
+.batalha svg { display: block; width: 100%; height: auto; }
+.batalha p { margin: 0; padding: 0 12px 12px; text-align: center; color: #c6a064; font: 700 11.5px/1.4 Montserrat, sans-serif; letter-spacing: .08em; text-transform: uppercase; animation: batalha-frase 2.6s ease both; }
+.batalha-legiao { animation: batalha-marcha 2.4s linear infinite; }
+.batalha-elmo { fill: #5c1a1c; animation: batalha-elmo var(--golpe) infinite; }
+.batalha-luz { transform-origin: 180px 80px; animation: batalha-luz var(--golpe) infinite; }
+/* O punho é a origem do desenho de cada espada: giram nele */
+.batalha-espada { transform-origin: 0 0; }
+.batalha-espada.esquerda { --antes: -38deg; --bate: 45deg; --volta: 30deg; animation: batalha-golpe var(--golpe) infinite; }
+.batalha-espada.direita { --antes: 38deg; --bate: -45deg; --volta: -30deg; animation: batalha-golpe var(--golpe) infinite; }
+/* Ponto onde as lâminas se cruzam: (180, 76) num quadro de 360 x 150 */
+.batalha-impacto { position: absolute; left: 50%; top: 50.6%; width: 0; height: 0; }
+.batalha-impacto b { position: absolute; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffd98a 25%, rgba(240, 166, 60, .5) 45%, transparent 70%); animation: batalha-clarao var(--golpe) infinite; }
+.batalha-impacto i { position: absolute; width: 9px; height: 2px; margin: -1px -4px; background: #ffd98a; transform: rotate(var(--a)); opacity: 0; animation: batalha-faisca var(--golpe) infinite; }
+.batalha-brasas { position: absolute; inset: 0; pointer-events: none; }
+.batalha-brasas i { position: absolute; bottom: -4px; width: 3px; height: 3px; background: #f0a63c; opacity: 0; animation: batalha-brasa var(--t) var(--e) linear infinite; }
+
+@keyframes batalha-entra { from { opacity: 0; transform: translateY(8px); } }
+@keyframes batalha-frase { 0% { opacity: 0; transform: translateY(5px); } 14%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes batalha-marcha { from { transform: translate(-40px, 0); } 25% { transform: translate(-30px, -2px); } 50% { transform: translate(-20px, 0); } 75% { transform: translate(-10px, -2px); } to { transform: none; } }
+@keyframes batalha-golpe {
+  0%, 12% { transform: rotate(var(--antes)); animation-timing-function: cubic-bezier(.7, 0, 1, .6); }
+  40% { transform: rotate(var(--bate)); animation-timing-function: ease-out; }
+  50% { transform: rotate(var(--volta)); }
+  58% { transform: rotate(var(--bate)); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(var(--antes)); }
+}
+@keyframes batalha-clarao { 0%, 38% { opacity: 0; transform: scale(.2); } 41% { opacity: 1; transform: scale(1.25); } 56% { opacity: 0; transform: scale(.7); } 100% { opacity: 0; } }
+@keyframes batalha-faisca { 0%, 39% { opacity: 0; transform: rotate(var(--a)) translateX(2px); } 41% { opacity: 1; } 66% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scaleX(.3); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)); } }
+@keyframes batalha-elmo { 0%, 38%, 100% { fill: #5c1a1c; } 42% { fill: #e0484f; } 70% { fill: #7a1f22; } }
+@keyframes batalha-luz { 0%, 38%, 100% { opacity: .45; transform: scale(.9); } 42% { opacity: 1; transform: scale(1.1); } }
+@keyframes batalha-brasa { 0% { opacity: 0; transform: none; } 12% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--x), -165px); } }
+
+/* Chegada da resposta (1,7 s no total; ver DURACAO_EXPLOSAO) */
+.agente-msg.chegou .agente-texto { position: relative; animation: chegada-tremor .5s .08s linear, chegada-fundo .8s linear; }
+.agente-msg.chegou .texto-ia > * { animation: chegada-texto .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: .62s; }
+.agente-msg.chegou .texto-ia > :nth-child(1) { animation-delay: .34s; }
+.agente-msg.chegou .texto-ia > :nth-child(2) { animation-delay: .42s; }
+.agente-msg.chegou .texto-ia > :nth-child(3) { animation-delay: .5s; }
+.agente-msg.chegou .texto-ia > :nth-child(4) { animation-delay: .56s; }
+.explosao { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+/* Centro no começo da mensagem, que é o que está à vista numa resposta longa */
+.explosao-centro { position: absolute; left: 50%; top: min(50%, 120px); width: 0; height: 0; }
+.explosao .clarao { position: absolute; width: 900px; height: 900px; margin: -450px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffe0a0 14%, #f0a63c 30%, #c2202a 48%, rgba(168, 15, 22, .35) 60%, transparent 70%); animation: explosao-clarao .75s cubic-bezier(.1, .8, .3, 1) both; }
+.explosao .onda { position: absolute; width: 700px; height: 700px; margin: -350px; border-radius: 50%; border: 6px solid #f0a63c; animation: explosao-onda .8s .04s cubic-bezier(.1, .7, .3, 1) both; }
+.explosao .segunda { border-color: #a80f16; border-width: 3px; animation-delay: .16s; animation-duration: 1s; }
+.explosao i { position: absolute; width: var(--w); height: var(--h); background: var(--c); clip-path: polygon(0 30%, 55% 0, 100% 55%, 35% 100%); animation: explosao-estilhaco 1.15s cubic-bezier(.1, .75, .4, 1) both; }
+
+@keyframes explosao-clarao { 0% { transform: scale(.02); opacity: 1; } 35% { transform: scale(.75); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+@keyframes explosao-onda { 0% { transform: scale(.03); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes explosao-estilhaco { 0% { transform: rotate(var(--a)) translateX(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: rotate(var(--a)) translateX(var(--d)) rotate(var(--g)); opacity: 0; } }
+@keyframes chegada-fundo { 0%, 30% { background: #2a1010; border-color: #a80f16; } 62% { background: color-mix(in srgb, #f0a63c 35%, var(--superficie-2)); border-color: #a80f16; } }
+@keyframes chegada-tremor { 0%, 100% { transform: none; } 15% { transform: translate(-5px, 3px); } 30% { transform: translate(5px, -3px); } 45% { transform: translate(-4px, -2px); } 60% { transform: translate(3px, 2px); } 80% { transform: translate(-1px, 1px); } }
+@keyframes chegada-texto { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .batalha, .batalha *, .agente-msg.chegou .agente-texto, .agente-msg.chegou .texto-ia > * { animation: none !important; }
+  .batalha-espada.esquerda { transform: rotate(45deg); }
+  .batalha-espada.direita { transform: rotate(-45deg); }
+  .explosao, .batalha-brasas, .batalha-impacto { display: none; }
+}

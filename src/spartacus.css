@@ -657,12 +657,6 @@ details.roteiro ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6
 .texto-ia blockquote { padding-left: 12px; border-left: 3px solid var(--borda); color: var(--texto-2); }
 .texto-ia hr { border: 0; border-top: 1px solid var(--borda); }
 .texto-ia table { font-size: 13px; }
-.digitando { display: flex; gap: 5px; align-self: flex-start; padding: 14px 16px; }
-.digitando i { width: 6px; height: 6px; border-radius: 50%; background: var(--texto-2); animation: digitando 1.2s infinite ease-in-out; }
-.digitando i:nth-child(2) { animation-delay: .15s; }
-.digitando i:nth-child(3) { animation-delay: .3s; }
-@keyframes digitando { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .digitando i { animation: none; opacity: .6; } }
 .agente-entrada { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--borda); padding-top: 14px; }
 .agente-entrada textarea { width: 100%; resize: vertical; }
 @media (max-width: 900px) { .agentes-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } .agente-msg { max-width: 100%; } }

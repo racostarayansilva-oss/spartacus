@@ -10,6 +10,7 @@ import { panoramaCorretores, panoramaEquipe, relatorioGestao } from '../lib/gest
 import { BENEFICIOS } from '../lib/dossie';
 import { SoPlano, Topo } from '../components/ui';
 import { Icone } from '../components/icones';
+import { Batalha, DURACAO_EXPLOSAO, Explosao } from '../components/Batalha';
 import { TextoIA } from '../components/TextoIA';
 import { UsoCota } from '../components/UsoCota';
 
@@ -23,6 +24,13 @@ export default function Agentes() {
   const [processoId, setProcessoId] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
+  // Agente cuja resposta acabou de chegar: só ela explode (trocar de agente não repete)
+  const [chegou, setChegou] = useState<IdAgente | null>(null);
+  useEffect(() => {
+    if (!chegou) return;
+    const t = setTimeout(() => setChegou(null), DURACAO_EXPLOSAO);
+    return () => clearTimeout(t);
+  }, [chegou]);
   const caixa = useRef<HTMLDivElement>(null);
   const msgs = conversas[id] || [];
   // Resposta nova: mostra o começo dela (dá para ler de cima para baixo); pergunta nova: vai para o fim
@@ -70,6 +78,7 @@ export default function Agentes() {
     try {
       const r = await api<{ texto: string }>('ia/agente', { method: 'POST', body: JSON.stringify({ agente: id, mensagens: nova, contexto }) });
       setConversas((c) => ({ ...c, [id]: [...nova, { papel: 'agente', texto: r.texto }] }));
+      setChegou(id);
     } catch (e: any) {
       setErro(e?.message || 'Não deu para falar com o agente.');
     } finally {
@@ -115,12 +124,12 @@ export default function Agentes() {
               </div>
             )}
             {msgs.map((m, i) => (
-              <div key={i} className={`agente-msg ${m.papel}`}>
+              <div key={i} className={`agente-msg ${m.papel}${chegou === id && i === msgs.length - 1 && m.papel === 'agente' ? ' chegou' : ''}`}>
                 {m.papel === 'agente' && <span className="agente-quem">{agente.nome}</span>}
-                <div className="agente-texto">{m.papel === 'agente' ? <TextoIA texto={m.texto} /> : m.texto}</div>
+                <div className="agente-texto">{m.papel === 'agente' ? <>{chegou === id && i === msgs.length - 1 && <Explosao />}<TextoIA texto={m.texto} /></> : m.texto}</div>
               </div>
             ))}
-            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><div className="agente-texto digitando" role="status" aria-label={`${agente.nome} está escrevendo`}><i /><i /><i /></div></div>}
+            {carregando && <div className="agente-msg agente"><span className="agente-quem">{agente.nome}</span><Batalha nome={agente.nome} /></div>}
             {erro && <div className="erro">{erro}</div>}
           </div>
 
