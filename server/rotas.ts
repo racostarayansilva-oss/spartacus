@@ -20,6 +20,7 @@ import { receberEmail } from './integracoes/email.js';
 import { converterPdf, docxParaPdf } from './integracoes/pdf.js';
 import { contratacaoConfigurada, precos } from './integracoes/asaas.js';
 import { cpfValido, mascararCpf, somenteDigitos } from '../src/lib/cpf.js';
+import { cifrarSenha, revelarSenha } from './senhas.js';
 
 export interface Requisicao {
   metodo: string;
@@ -126,6 +127,9 @@ const rotas: [string, RegExp, Handler, 'aberta' | 'equipe' | 'logado' | 'adminis
     const chave = (r.autorizacao || '').replace(/^Bearer\s+/i, '') || r.query.chave || '';
     return ok(await relatorioGestaoPorChave(r.query.escritorio, chave, r.query.inicio, r.query.fim));
   }, 'aberta'],
+  // Diretório de senhas: a senha vai cifrada para o banco e só o servidor abre (só administrador)
+  ['POST', /^senhas\/cifrar$/, async (r, _p, sessao) => ok(cifrarSenha(sessao, r.corpo)), 'administrador'],
+  ['POST', /^senhas\/revelar$/, async (r, _p, sessao) => ok(await revelarSenha(sessao, r.corpo)), 'administrador'],
   ['POST', /^crm\/sessao$/, async (_r, _p, sessao) => ok(await sessaoCrm(sessao)), 'equipe', 'crm'],
   // Instância do CRM do escritório (o token nunca volta para a tela)
   ['GET', /^crm\/config$/, async (_r, _p, sessao) => ok({ config: await configCrmPublica(sessao) }), 'administrador', 'crm'],

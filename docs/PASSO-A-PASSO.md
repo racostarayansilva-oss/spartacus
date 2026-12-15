@@ -7,6 +7,7 @@
 3. Em **Environment Variables**:
    - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (chave **pública**: `sb_publishable_…` ou anon)
    - `SUPABASE_SECRET_KEY` (chave **secreta**, `sb_secret_…`): só com esse nome, **nunca** com `VITE_` na frente. Fica só no servidor e permite ao administrador criar contas da equipe com senha provisória e conectar o CRM de cada escritório. Tudo que começa com `VITE_` vai para o navegador.
+   - `SPARTACUS_CHAVE_SEGREDOS` (gere com `openssl rand -base64 32`): cifra as senhas do Diretório de senhas e o token do CRM. Sem ela, o servidor não salva senha nova. **Guarde uma cópia fora da Vercel**: se ela se perder, as senhas guardadas não abrem mais. Use o mesmo valor na VPS.
    - `VITE_DOMINIO_PLATAFORMA` só quando tiver o domínio (ex.: `spartacusadv.com.br`)
    - opcionais: `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `DATAJUD_API_KEY`
 4. Deploy. Daí em diante, todo push na `main` publica.
@@ -129,7 +130,7 @@ VPS=root@IP bash infra/spartacus/publicar.sh      # no computador: envia o códi
 ssh root@IP
 cd /opt/spartacus/infra/spartacus
 cp .env.example .env                    # DOMINIO_PLATAFORMA, EMAIL_SSL, EVOLUTION_API_KEY
-cp spartacus.env.example spartacus.env  # SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SECRET_KEY…
+cp spartacus.env.example spartacus.env  # SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SECRET_KEY, SPARTACUS_CHAVE_SEGREDOS…
 docker compose up -d --build
 ```
 

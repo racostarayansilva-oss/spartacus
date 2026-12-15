@@ -47,6 +47,8 @@ src/pages/Plataforma.tsx     console da plataforma
 src/pages/AreaTrabalho.tsx   área de trabalho
 src/lib/implantacao.ts       roteiro de implantação (meta 3h)
 server/monitor/              DJEN + DataJud por escritório
+server/segredos.ts           senhas do Diretório e token do CRM cifrados (AES-256-GCM, chave SPARTACUS_CHAVE_SEGREDOS)
+server/sigilo.ts             dados pessoais (CPF, e-mail, telefone…) viram marcadores antes de ir para a IA
 server/servidor.ts           servidor próprio; /interno/dominio-permitido para o HTTPS sob demanda
 infra/spartacus/             docker compose, Caddy (HTTPS por subdomínio e domínio próprio), publicar.sh
 ```

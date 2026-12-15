@@ -132,7 +132,7 @@ export function Privacidade() {
       </ul>
 
       <h2>5. Segurança</h2>
-      <p>Conexões cifradas (HTTPS), dados de cada escritório isolados por regras de acesso no banco, permissões por papel (administrador, equipe, cliente), limite de requisições, registro das consultas sensíveis e cópias de segurança diárias. Em caso de incidente de segurança que possa causar risco relevante, avisamos os escritórios afetados e a ANPD, na forma do art. 48.</p>
+      <p>Conexões cifradas (HTTPS), dados de cada escritório isolados por regras de acesso no banco, permissões por papel (administrador, equipe, cliente), senhas guardadas cifradas, números de documentos e contatos (CPF, CNPJ, RG, OAB, e-mail, telefone, CEP e dados bancários) trocados automaticamente por marcadores antes de o texto ir para a inteligência artificial, limite de requisições, registro das consultas sensíveis e cópias de segurança diárias. Em caso de incidente de segurança que possa causar risco relevante, avisamos os escritórios afetados e a ANPD, na forma do art. 48.</p>
 
       <h2>6. Cookies e armazenamento no navegador</h2>
       <p>Usamos apenas o armazenamento do navegador necessário para manter o login e preferências da tela. Não usamos cookies de publicidade nem rastreadores de terceiros.</p>

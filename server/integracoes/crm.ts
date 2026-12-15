@@ -1,7 +1,10 @@
 // CRM (Evo CRM) por escritório: cada escritório tem a própria instância, configurada pelo administrador em
 // Integrações. O token de SSO fica na tabela integracoes_crm, que só o servidor lê (chave SECRETA); nem a equipe
 // do escritório consegue ler o token pelo app. A ponte troca a sessão do Spartacus por um token do CRM.
+// O token fica cifrado (server/segredos.ts), amarrado ao escritório; token antigo em texto puro é regravado cifrado
+// na primeira leitura depois que SPARTACUS_CHAVE_SEGREDOS for definida.
 import { ErroApi, env } from '../http.js';
+import { CONTEXTO, cifrar, decifrar, podeGuardarSegredos } from '../segredos.js';
 import type { Sessao } from '../auth.js';
 import { bancoMonitorConfigurado, rest } from '../monitor/banco.js';
 
@@ -29,12 +32,30 @@ function urlHttps(v: unknown, rotulo: string): string {
 export async function lerConfigCrm(eid: string): Promise<ConfigCrm | null> {
   const l = await rest(`integracoes_crm?select=url,api_url,caminho_sso,token&escritorio_id=eq.${eid}`);
   const c = l?.[0];
-  return c ? { url: c.url, apiUrl: c.api_url, caminhoSso: c.caminho_sso || CAMINHO_SSO_PADRAO, token: c.token || '' } : null;
+  if (!c) return null;
+  let token = '';
+  if (c.token) {
+    const aberto = decifrar(c.token, CONTEXTO.crm(eid));
+    token = aberto.texto;
+    if (aberto.precisaRegravar && podeGuardarSegredos()) {
+      try {
+        await rest(`integracoes_crm?escritorio_id=eq.${eid}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ token: cifrar(token, CONTEXTO.crm(eid)) }),
+        });
+      } catch (e) {
+        console.error('[crm] não foi possível regravar o token cifrado', (e as Error)?.message);
+      }
+    }
+  }
+  return { url: c.url, apiUrl: c.api_url, caminhoSso: c.caminho_sso || CAMINHO_SSO_PADRAO, token };
 }
 
 export async function configCrmPublica(sessao: Sessao | null): Promise<ConfigCrmPublica | null> {
-  const c = await lerConfigCrm(escritorioDa(sessao));
-  return c ? { url: c.url, apiUrl: c.apiUrl, caminhoSso: c.caminhoSso, temToken: !!c.token } : null;
+  // Não abre o token: a tela só precisa saber se há um (e um token ilegível não impede trocar por outro)
+  const c = (await rest(`integracoes_crm?select=url,api_url,caminho_sso,token&escritorio_id=eq.${escritorioDa(sessao)}`))?.[0];
+  return c ? { url: c.url, apiUrl: c.api_url, caminhoSso: c.caminho_sso || CAMINHO_SSO_PADRAO, temToken: !!c.token } : null;
 }
 
 /** Administrador grava a instância do escritório. Token em branco mantém o atual. */
@@ -45,13 +66,12 @@ export async function salvarConfigCrm(sessao: Sessao | null, corpo: any): Promis
   const caminhoSso = String(corpo?.caminhoSso || CAMINHO_SSO_PADRAO).trim();
   if (!/^\/[\w\-/.]*$/.test(caminhoSso)) throw new ErroApi(400, 'Caminho do SSO inválido (ex.: /api/v1/sso/spartacus).');
   const novoToken = String(corpo?.token || '').trim();
-  const atual = await lerConfigCrm(eid);
-  const token = novoToken || atual?.token || '';
+  const token = novoToken || (await lerConfigCrm(eid))?.token || '';
   if (!token) throw new ErroApi(400, 'Informe o token de SSO do CRM.');
   await rest('integracoes_crm?on_conflict=escritorio_id', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{ escritorio_id: eid, url, api_url: apiUrl, caminho_sso: caminhoSso, token, atualizado_em: new Date().toISOString(), atualizado_por: sessao!.id }]),
+    body: JSON.stringify([{ escritorio_id: eid, url, api_url: apiUrl, caminho_sso: caminhoSso, token: cifrar(token, CONTEXTO.crm(eid)), atualizado_em: new Date().toISOString(), atualizado_por: sessao!.id }]),
   });
   return { url, apiUrl, caminhoSso, temToken: true };
 }

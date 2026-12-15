@@ -2,6 +2,7 @@
 // Chave em DEEPSEEK_API_KEY (Vercel → Settings → Environment Variables; local: arquivo .env).
 
 import { ErroApi, env } from '../http.js';
+import { protegerChamada } from '../sigilo.js';
 
 export function deepseekConfigurado(): boolean {
   return !!env('DEEPSEEK_API_KEY');
@@ -27,9 +28,17 @@ export async function conversar(instrucoes: string, mensagens: { papel: 'usuario
   return completar([{ role: 'system', content: instrucoes }, ...historico], 0.3);
 }
 
-async function completar(messages: MensagemChat[], temperature: number): Promise<{ texto: string; modelo: string }> {
+/** Chamada ao DeepSeek. Os dados pessoais saem como marcadores (server/sigilo.ts) e voltam no lugar na resposta. */
+async function completar(originais: MensagemChat[], temperature: number): Promise<{ texto: string; modelo: string }> {
   const chave = env('DEEPSEEK_API_KEY');
   if (!chave) throw new ErroApi(503, 'Resumo por IA desligado: cadastre DEEPSEEK_API_KEY nas variáveis da Vercel.');
+  const sistema = originais.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const conversa = originais.filter((m) => m.role !== 'system');
+  const sigilo = protegerChamada(sistema, conversa.map((m) => m.content));
+  const messages: MensagemChat[] = [
+    ...(sistema ? [{ role: 'system' as const, content: sigilo.instrucoes }] : []),
+    ...conversa.map((m, i) => ({ role: m.role, content: sigilo.textos[i] })),
+  ];
 
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45_000);
@@ -63,7 +72,7 @@ async function completar(messages: MensagemChat[], temperature: number): Promise
     throw new ErroApi(502, `DeepSeek respondeu ${r.status}: ${msg.slice(0, 200)}`);
   }
 
-  return { texto: String(corpo?.choices?.[0]?.message?.content || ''), modelo: corpo?.model || 'deepseek-chat' };
+  return { texto: sigilo.revelar(String(corpo?.choices?.[0]?.message?.content || '')), modelo: corpo?.model || 'deepseek-chat' };
 }
 
 const INSTRUCOES = `Você é assistente jurídico de um escritório de advocacia brasileiro (previdenciário, cível e trabalhista).

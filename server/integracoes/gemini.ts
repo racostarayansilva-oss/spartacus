@@ -3,6 +3,7 @@
 // Chaves "AIza…" usam a API do Gemini (AI Studio); chaves "AQ.…" usam o Vertex AI em modo express.
 
 import { ErroApi, env } from '../http.js';
+import { protegerChamada } from '../sigilo.js';
 
 export function geminiConfigurado(): boolean {
   return !!env('GEMINI_API_KEY');
@@ -13,10 +14,12 @@ function endereco(modelo: string, chave: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(chave)}`;
 }
 
-/** Pede ao Gemini uma resposta em JSON no formato do esquema. */
-export async function gerarJson<T>(instrucoes: string, conteudo: string, esquema: object): Promise<{ dados: T; modelo: string }> {
+/** Pede ao Gemini uma resposta em JSON no formato do esquema. Dados pessoais saem como marcadores (server/sigilo.ts). */
+export async function gerarJson<T>(instrucoesOriginais: string, conteudoOriginal: string, esquema: object): Promise<{ dados: T; modelo: string }> {
   const chave = env('GEMINI_API_KEY');
   if (!chave) throw new ErroApi(503, 'Resumo por IA desligado: cadastre GEMINI_API_KEY nas variáveis da Vercel.');
+  const sigilo = protegerChamada(instrucoesOriginais, [conteudoOriginal]);
+  const instrucoes = sigilo.instrucoes, conteudo = sigilo.textos[0];
   const modelo = env('GEMINI_MODELO') || 'gemini-2.5-flash';
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45_000);
@@ -44,7 +47,7 @@ export async function gerarJson<T>(instrucoes: string, conteudo: string, esquema
     if (r.status === 429) throw new ErroApi(429, 'Limite de uso do Gemini atingido. Aguarde um minuto e tente de novo.');
     throw new ErroApi(502, `Gemini respondeu ${r.status}: ${msg.slice(0, 200)}`);
   }
-  const texto = corpo?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('') || '';
+  const texto = sigilo.revelar(corpo?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('') || '');
   try {
     return { dados: JSON.parse(texto) as T, modelo: String(corpo?.modelVersion || modelo) };
   } catch {
