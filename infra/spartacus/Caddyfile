@@ -26,6 +26,16 @@ www.{$DOMINIO_PLATAFORMA} {
 	redir https://{$DOMINIO_PLATAFORMA}{uri} permanent
 }
 
+# Shift Match (outro sistema, mesmo servidor): a API roda em /opt/shift-match, na rede
+# spartacus_default, com o nome shift-match-api. Fica antes do bloco geral abaixo.
+api.shiftmatch.tech {
+	encode gzip
+	request_body {
+		max_size 15MB
+	}
+	reverse_proxy shift-match-api:8001
+}
+
 # Subdomínios dos escritórios e domínios próprios
 https:// {
 	tls {
